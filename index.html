@@ -1119,7 +1119,7 @@
       };
       renderMatchUI();
       navigate('match');
-      if (currentMatch.mode === 'local1v1' || currentMatch.mode === 'bot') {
+      if (currentMatch.mode === 'local1v1') {
         openBulloffModal();
       }
     }
@@ -1562,132 +1562,71 @@
               <div class="text-xs font-black text-white tabular-nums">${Number(h.avg || 0).toFixed(1)}</div>
             </div>`).join('');
       }
-    }
 
-    function renderMatchUI() {
-      if (!currentMatch) return;
-      const m = currentMatch, p1 = m.p1, p2 = m.p2, isP1Turn = m.turn === 'p1';
-      document.getElementById('match-mode-label').textContent = m.mode === '121' ? `121 (Cél: ${m.target121})` : (m.mode === 'bot' ? `Bot (${m.botAvg})` : (m.mode === 'online' ? 'Online 1v1' : (m.mode === 'local1v1' ? 'Helyi 1v1' : `${m.startScore}`)));
-      document.getElementById('match-meta-label').textContent = m.mode === '121' ? `9 nyíl • ${p1.legDarts}/9` : `First to ${m.legsToWin} leg`;
-      const tb = document.getElementById('match-turn-badge');
-      tb.textContent = isP1Turn ? `${p1.name} dob` : `${p2.name} dob`;
-      tb.className = `px-2.5 py-1 rounded-full text-[11px] font-bold border ${isP1Turn ? 'bg-dart-green/20 text-dart-green border-dart-green/30' : 'bg-dart-gold/20 text-dart-gold border-dart-gold/30'}`;
-      document.getElementById('p1-card').className = `bg-dart-card rounded-2xl p-2 text-center ${isP1Turn ? 'border-2 border-dart-green' : 'border border-dart-border opacity-80'}`;
-      document.getElementById('p2-card').className = `bg-dart-card rounded-2xl p-2 text-center ${!isP1Turn ? 'border-2 border-dart-gold' : 'border border-dart-border opacity-80'}`;
-      document.getElementById('p1-name').textContent = p1.name;
-      document.getElementById('p1-score').textContent = p1.score;
-      document.getElementById('p1-legs').textContent = p1.legs;
-      document.getElementById('p1-avg').textContent = p1.darts > 0 ? ((p1.points / p1.darts) * 3).toFixed(1) : '0.0';
-      document.getElementById('p1-f9').textContent = userStats.f9Darts > 0 ? ((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1) : '0.0';
-      document.getElementById('p2-name').textContent = p2.name;
-      document.getElementById('p2-score').textContent = p2.score;
-      document.getElementById('p2-legs').textContent = p2.legs;
-      document.getElementById('p2-avg').textContent = p2.darts > 0 ? ((p2.points / p2.darts) * 3).toFixed(1) : '0.0';
-      document.getElementById('p2-last').textContent = p2.lastThrow ?? '-';
+      if (typeof Chart === 'undefined') return;
 
-      const rem = isP1Turn ? p1.score : p2.score;
-      const hb = document.getElementById('checkout-hint-bar');
-      if (rem >= 2 && CHECKOUTS[rem]) { hb.classList.remove('hidden'); document.getElementById('checkout-hint-text').textContent = CHECKOUTS[rem]; }
-      else { hb.classList.add('hidden'); }
-    }
-
-    window.confirmExitMatch = () => {
-      openModal('Kilépés a meccsből', 'Biztosan kilépsz?', [
-        { label: 'Mégse', class: 'flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-semibold text-sm', onClick: closeModal },
-        { label: 'Kilépés', class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm', onClick: () => { closeModal(); if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; } currentMatch = null; navigate('dashboard'); } }
-      ]);
-    };
-
-    function openBulloffModal() {
-      bulloffState = { step: 1, p1Dist: null, p2Dist: null, winner: null };
-      document.getElementById('bull-marker-p1')?.classList.add('hidden');
-      document.getElementById('bull-marker-p2')?.classList.add('hidden');
-      document.getElementById('bulloff-confirm-btn')?.classList.add('hidden');
-      document.getElementById('bulloff-result').textContent = '';
-      document.getElementById('bulloff-title').textContent = `Bullra dobás – ${currentMatch?.p1?.name || 'Te'}`;
-      document.getElementById('bulloff-modal').classList.remove('hidden');
-      document.getElementById('bulloff-modal').classList.add('flex');
-    }
-
-    window.resetBulloff = () => openBulloffModal();
-    window.handleBulloffTap = (e) => {
-      if (!currentMatch || bulloffState.winner) return;
-      const rect = document.getElementById('bulloff-board').getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 100, y = ((e.clientY - rect.top) / rect.height) * 100;
-      const dist = Math.hypot(x - 50, y - 50);
-      if (bulloffState.step === 1) {
-        bulloffState.p1Dist = dist;
-        const m1 = document.getElementById('bull-marker-p1');
-        m1.style.left = `${x}%`; m1.style.top = `${y}%`; m1.classList.remove('hidden');
-        bulloffState.step = 2;
-        document.getElementById('bulloff-title').textContent = `Bullra dobás – ${currentMatch.p2.name}`;
-      } else if (bulloffState.step === 2) {
-        bulloffState.p2Dist = dist;
-        const m2 = document.getElementById('bull-marker-p2');
-        m2.style.left = `${x}%`; m2.style.top = `${y}%`; m2.classList.remove('hidden');
-        bulloffState.winner = bulloffState.p1Dist < bulloffState.p2Dist ? 'p1' : 'p2';
-        document.getElementById('bulloff-title').textContent = `${bulloffState.winner === 'p1' ? currentMatch.p1.name : currentMatch.p2.name} kezd!`;
-        document.getElementById('bulloff-confirm-btn').classList.remove('hidden');
+      const avgCanvas = document.getElementById('avgChart');
+      if (avgCanvas) {
+        const recent = [...(userStats.history || [])].slice(0, 12).reverse();
+        if (avgChartInstance) avgChartInstance.destroy();
+        avgChartInstance = new Chart(avgCanvas, {
+          type: 'line',
+          data: {
+            labels: recent.length ? recent.map((h, i) => h.date || `#${i + 1}`) : ['Nincs adat'],
+            datasets: [
+              {
+                label: '3 nyilas átlag',
+                data: recent.length ? recent.map(h => h.avg || 0) : [0],
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                fill: true,
+                tension: 0.35
+              },
+              {
+                label: 'HDT Cél (75)',
+                data: (recent.length ? recent : [0]).map(() => 75),
+                borderColor: '#f59e0b',
+                borderDash: [5, 5],
+                pointRadius: 0
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#a1a1aa', font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#27272a' } },
+              y: { beginAtZero: true, ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#27272a' } }
+            }
+          }
+        });
       }
-    };
 
-    window.confirmBulloffWinner = () => {
-      document.getElementById('bulloff-modal').classList.add('hidden');
-      document.getElementById('bulloff-modal').classList.remove('flex');
-      if (!currentMatch || !bulloffState.winner) return;
-      currentMatch.legStarter = bulloffState.winner;
-      currentMatch.turn = bulloffState.winner;
-      renderMatchUI();
-      if (currentMatch.mode === 'bot' && currentMatch.turn === 'p2') setTimeout(botThrowTurn, 1400);
-    };
-
-    window.setInputMode = (mode) => {
-      inputMode = mode;
-      const isDart = mode === 'dart';
-      document.getElementById('dart-input-panel')?.classList.toggle('hidden', !isDart);
-      document.getElementById('total-input-panel')?.classList.toggle('hidden', isDart);
-      document.getElementById('total-input-panel')?.classList.toggle('flex', !isDart);
-      document.getElementById('mode-dart-btn').className = `flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 ${isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400'}`;
-      document.getElementById('mode-total-btn').className = `flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 ${!isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400'}`;
-    };
-
-    window.setDartMultiplier = (mult) => {
-      dartMultiplier = mult;
-      [1, 2, 3].forEach(m => {
-        const btn = document.getElementById(`mult-btn-${m}`);
-        if (btn) btn.className = `btn-press py-1.5 rounded-xl font-extrabold text-xs border ${m === mult ? 'border-dart-green bg-dart-green/20 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
-      });
-    };
-
-    window.addDartHit = (sector) => {
-      if (!canUserInputNow() || currentDarts.length >= 3) return;
-      playSfx('dart');
-      const mult = dartMultiplier, prefix = mult === 3 ? 'T' : mult === 2 ? 'D' : '';
-      currentDarts.push({ label: `${prefix}${sector}`, value: sector * mult, mult });
-      window.setDartMultiplier(1);
-      renderDartInputUI();
-      if (currentDarts.length === 3) setTimeout(() => { if (currentDarts.length === 3 && canUserInputNow()) window.submitDartVisit(); }, 450);
-    };
-
-    window.addSpecialDart = (label, value, mult) => {
-      if (!canUserInputNow() || currentDarts.length >= 3) return;
-      playSfx('dart');
-      currentDarts.push({ label, value, mult });
-      window.setDartMultiplier(1);
-      renderDartInputUI();
-      if (currentDarts.length === 3) setTimeout(() => { if (currentDarts.length === 3 && canUserInputNow()) window.submitDartVisit(); }, 450);
-    };
-
-    window.removeLastDart = () => { if (currentDarts.length > 0) { currentDarts.pop(); renderDartInputUI(); } };
-    window.appendDigit = (d) => { if (inputBuffer.length < 3) { inputBuffer += d; document.getElementById('score-input-display').textContent = inputBuffer; } };
-    window.clearInput = () => { inputBuffer = ''; currentDarts = []; document.getElementById('score-input-display').textContent = '0'; renderDartInputUI(); };
-
-    function renderDartInputUI() {
-      for (let i = 0; i < 3; i++) {
-        const slot = document.getElementById(`dart-slot-${i}`);
-        if (!slot) continue;
-        const valEl = slot.querySelector('div:last-child');
-        valEl.textContent = currentDarts[i] ? currentDarts[i].label : '-';
+      const distCanvas = document.getElementById('distChart');
+      if (distCanvas) {
+        if (distChartInstance) distChartInstance.destroy();
+        distChartInstance = new Chart(distCanvas, {
+          type: 'bar',
+          data: {
+            labels: ['0-39', '40-59', '60-99', '100+', '140+', '180'],
+            datasets: [{
+              label: 'Körök',
+              data: [userStats.scoresLow, userStats.scores40, userStats.scores60, userStats.tons100, userStats.tons140, userStats.tons180],
+              backgroundColor: ['#52525b', '#a1a1aa', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#a1a1aa', font: { size: 10 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#27272a' } }
+            }
+          }
+        });
       }
     }
 
