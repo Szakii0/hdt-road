@@ -1992,6 +1992,14 @@
       navigate('setup');
     };
 
+    window.selectStartScore = (score) => {
+      setupConfig.startScore = score;
+      document.querySelectorAll('.setup-score-btn').forEach(b => {
+        const active = Number(b.dataset.score) === score;
+        b.className = `setup-score-btn btn-press py-3 rounded-xl font-black text-lg border ${active ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
+      });
+    };
+
     window.selectFormat = (fmt) => {
       setupConfig.format = fmt;
       const isSets = fmt === 'sets';
@@ -2146,6 +2154,108 @@
           logEl.innerHTML = '<span class="text-zinc-600">Még nincs dobás ebben a legben.</span>';
         } else {
           logEl.innerHTML = p1.throws.slice(-8).reverse().map(t => `<span class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold shrink-0">${t}</span>`).join('');
+        }
+      }
+    }
+
+    window.setInputMode = (mode) => {
+      inputMode = mode;
+      const isDart = mode === 'dart';
+      document.getElementById('dart-input-panel')?.classList.toggle('hidden', !isDart);
+      document.getElementById('total-input-panel')?.classList.toggle('hidden', isDart);
+      const dartBtn = document.getElementById('mode-dart-btn');
+      const totalBtn = document.getElementById('mode-total-btn');
+      if (dartBtn) dartBtn.className = `flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400 hover:text-white'}`;
+      if (totalBtn) totalBtn.className = `flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${!isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400 hover:text-white'}`;
+      if (isDart) renderDartInputUI();
+    };
+
+    window.setDartMultiplier = (m) => {
+      dartMultiplier = m;
+      [1, 2, 3].forEach(n => {
+        const btn = document.getElementById(`mult-btn-${n}`);
+        if (!btn) return;
+        const active = n === m;
+        btn.className = `btn-press py-2.5 rounded-xl font-extrabold text-xs border ${active ? 'border-dart-green bg-dart-green/20 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
+      });
+    };
+
+    window.addDartHit = (num) => {
+      if (!currentMatch || currentMatch.turn !== 'p1' || currentDarts.length >= 3) return;
+      const prefix = dartMultiplier === 3 ? 'T' : dartMultiplier === 2 ? 'D' : '';
+      currentDarts.push({ label: `${prefix}${num}`, value: num * dartMultiplier, mult: dartMultiplier });
+      if (dartMultiplier === 3) visitFlags.hadTriple = true;
+      dartMultiplier = 1;
+      window.setDartMultiplier(1);
+      renderDartInputUI();
+    };
+
+    window.addSpecialDart = (label, value, mult) => {
+      if (!currentMatch || currentMatch.turn !== 'p1' || currentDarts.length >= 3) return;
+      currentDarts.push({ label, value, mult });
+      if (value === 0) visitFlags.misses++;
+      dartMultiplier = 1;
+      window.setDartMultiplier(1);
+      renderDartInputUI();
+    };
+
+    window.removeLastDart = () => {
+      if (currentDarts.length === 0) return;
+      currentDarts.pop();
+      renderDartInputUI();
+    };
+
+    window.appendDigit = (d) => {
+      if (inputBuffer.length >= 3) return;
+      inputBuffer += d;
+      const disp = document.getElementById('score-input-display');
+      if (disp) disp.textContent = inputBuffer || '0';
+    };
+
+    window.clearInput = () => {
+      inputBuffer = '';
+      currentDarts = [];
+      const disp = document.getElementById('score-input-display');
+      if (disp) disp.textContent = '0';
+      renderDartInputUI();
+    };
+
+    function renderDartInputUI() {
+      const total = currentDarts.reduce((acc, d) => acc + d.value, 0);
+      for (let i = 0; i < 3; i++) {
+        const slot = document.getElementById(`dart-slot-${i}`);
+        if (!slot) continue;
+        const valEl = slot.querySelector('div:last-child');
+        if (currentDarts[i]) {
+          valEl.textContent = currentDarts[i].label;
+          valEl.className = 'text-lg font-black text-dart-green tabular-nums';
+          slot.className = 'bg-emerald-950/30 border border-dart-green/50 rounded-xl py-2 text-center';
+        } else {
+          valEl.textContent = '-';
+          valEl.className = 'text-lg font-black text-white tabular-nums';
+          slot.className = 'bg-dart-card border border-zinc-700 rounded-xl py-2 text-center';
+        }
+      }
+
+      if (inputMode === 'dart') {
+        const disp = document.getElementById('score-input-display');
+        if (disp) disp.textContent = String(total);
+      }
+
+      if (currentMatch && currentMatch.turn === 'p1') {
+        const liveRem = currentMatch.p1.score - total;
+        const p1ScoreEl = document.getElementById('p1-score');
+        if (p1ScoreEl) p1ScoreEl.textContent = liveRem;
+
+        const hintBar = document.getElementById('checkout-hint-bar');
+        const hintText = document.getElementById('checkout-hint-text');
+        if (hintBar && hintText) {
+          if (liveRem >= 2 && CHECKOUTS[liveRem]) {
+            hintBar.classList.remove('hidden');
+            hintText.textContent = CHECKOUTS[liveRem];
+          } else {
+            hintBar.classList.add('hidden');
+          }
         }
       }
     }
