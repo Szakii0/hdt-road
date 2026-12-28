@@ -551,6 +551,12 @@
               </div>
             </div>
             <input type="range" id="cam-zoom-slider" min="1" max="4" step="0.1" value="1" oninput="setCamZoom(this.value)" class="w-full" />
+            <div class="flex items-center justify-between pt-1 border-t border-zinc-800">
+              <span class="text-[11px] font-bold text-zinc-300">Auto-pontlevonás & körváltás</span>
+              <button onclick="toggleAutoScore()" id="auto-score-btn" class="btn-press px-2.5 py-1 rounded-lg bg-dart-green/20 border border-dart-green/40 text-[10px] font-bold text-dart-green">
+                AUTO: BE
+              </button>
+            </div>
           </div>
           <p class="text-[11px] text-zinc-400">
             <strong class="text-dart-gold">Tipp (2 telefon):</strong> Nyisd meg az Online 1v1 szobát mindkét telefonon. Az egyik nézi a táblát, a másikon egy érintéssel beírhatod vagy javíthatod a pontot!
@@ -1029,8 +1035,10 @@
     let camFacing = 'environment';
     let camZoom = 1.0;
     let motionDetectEnabled = true;
+    let autoScoreEnabled = true;
     let motionInterval = null;
     let prevFrameData = null;
+    let lastAutoDartTs = 0;
 
     // --- BEMONDÓ (CALLER - WEB SPEECH API) ---
     function speakCaller(text, opts = {}) {
@@ -1131,6 +1139,15 @@
       }
     };
 
+    window.toggleAutoScore = () => {
+      autoScoreEnabled = !autoScoreEnabled;
+      const btn = document.getElementById('auto-score-btn');
+      if (btn) {
+        btn.textContent = autoScoreEnabled ? 'AUTO: BE' : 'AUTO: KI';
+        btn.className = `btn-press px-2.5 py-1 rounded-lg border text-[10px] font-bold ${autoScoreEnabled ? 'bg-dart-green/20 border-dart-green/40 text-dart-green' : 'bg-zinc-800 border-zinc-700 text-zinc-400'}`;
+      }
+    };
+
     window.setCamZoom = (val) => {
       camZoom = Math.min(4, Math.max(1, Number(val)));
       const video = document.getElementById('dart-cam-video');
@@ -1205,25 +1222,67 @@
         if (!motionDetectEnabled) return;
         if (prevFrameData) {
           let diff = 0;
-          for (let i = 0; i < frame.length; i += 16) {
-            diff += Math.abs(frame[i] - prevFrameData[i]) + Math.abs(frame[i + 1] - prevFrameData[i + 1]) + Math.abs(frame[i + 2] - prevFrameData[i + 2]);
+          let sumX = 0, sumY = 0, hotCount = 0;
+          for (let y = 0; y < 48; y++) {
+            for (let x = 0; x < 64; x++) {
+              const i = (y * 64 + x) * 4;
+              const d = Math.abs(frame[i] - prevFrameData[i]) + Math.abs(frame[i + 1] - prevFrameData[i + 1]) + Math.abs(frame[i + 2] - prevFrameData[i + 2]);
+              diff += d;
+              if (d > 55) {
+                sumX += x;
+                sumY += y;
+                hotCount++;
+              }
+            }
           }
-          const avgDiff = diff / (frame.length / 16);
-          if (avgDiff > 38) {
-            if (badge) {
-              badge.textContent = 'Nyíl érzékelve! Írd be vagy javítsd a pontot.';
+          const avgDiff = diff / (64 * 48);
+          const now = Date.now();
+          if (avgDiff > 24 && hotCount > 6 && now - lastAutoDartTs > 1500) {
+            lastAutoDartTs = now;
+            if (autoScoreEnabled && currentMatch && currentMatch.turn === 'p1' && currentDarts.length < 3) {
+              const cx = (sumX / hotCount) / 64 - 0.5;
+              const cy = (sumY / hotCount) / 48 - 0.5;
+              const detected = estimateDartFromPoint(cx, cy);
+              currentDarts.push(detected);
+              if (detected.mult === 3) visitFlags.hadTriple = true;
+              if (detected.value === 0) visitFlags.misses++;
+              renderDartInputUI();
+              if (badge) {
+                badge.textContent = `Észlelve: ${detected.label} (${detected.value} pont)`;
+                badge.className = 'absolute bottom-2 left-2 bg-emerald-950/90 px-2.5 py-1 rounded-lg text-[10px] font-bold text-dart-green border border-dart-green/60';
+              }
+              if (currentDarts.length === 3) {
+                setTimeout(() => {
+                  if (currentDarts.length === 3 && currentMatch && currentMatch.turn === 'p1') {
+                    window.submitDartVisit();
+                  }
+                }, 800);
+              }
+            } else if (badge) {
+              badge.textContent = 'Nyíl érzékelve!';
               badge.className = 'absolute bottom-2 left-2 bg-emerald-950/90 px-2.5 py-1 rounded-lg text-[10px] font-bold text-dart-green border border-dart-green/60';
             }
-            setTimeout(() => {
-              if (badge) {
-                badge.textContent = 'Kamera aktív – mozgásfigyelés fut';
-                badge.className = 'absolute bottom-2 left-2 bg-black/75 backdrop-blur px-2.5 py-1 rounded-lg text-[10px] font-bold text-zinc-200 border border-zinc-700';
-              }
-            }, 1400);
           }
         }
         prevFrameData = frame;
       }, 450);
+    }
+
+    function estimateDartFromPoint(dx, dy) {
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 0.05) return { label: 'BULL', value: 50, mult: 2 };
+      if (dist < 0.1) return { label: '25', value: 25, mult: 1 };
+      if (dist > 0.45) return { label: '0', value: 0, mult: 0 };
+
+      const sectors = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+      let angle = Math.atan2(dx, -dy) * (180 / Math.PI);
+      if (angle < 0) angle += 360;
+      const idx = Math.floor(((angle + 9) % 360) / 18);
+      const num = sectors[idx] || 20;
+
+      if (dist > 0.36 && dist <= 0.45) return { label: `D${num}`, value: num * 2, mult: 2 };
+      if (dist > 0.21 && dist <= 0.27) return { label: `T${num}`, value: num * 3, mult: 3 };
+      return { label: `${num}`, value: num, mult: 1 };
     }
 
     // --- FIREBASE INICIALIZÁLÁS ---
