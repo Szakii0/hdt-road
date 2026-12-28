@@ -1422,6 +1422,73 @@
       document.getElementById('online-waiting-box').classList.add('hidden');
     };
 
+    // --- JÁTÉKMÓD INDÍTÓK & STARTMATCH ---
+    window.startMatch = (cfg) => {
+      currentMatch = {
+        mode: cfg.mode || 'classic',
+        startScore: cfg.startScore || 501,
+        legsToWin: cfg.legsToWin || 3,
+        format: cfg.format || 'legs',
+        setsToWin: cfg.setsToWin || 3,
+        bestOfSets: cfg.bestOfSets || 5,
+        legsPerSet: cfg.legsPerSet || 3,
+        twoClearDeciding: cfg.twoClearDeciding !== false,
+        botAvg: cfg.botAvg || 75,
+        legStarter: 'p1',
+        turn: 'p1',
+        target121: cfg.mode === '121' ? 121 : null,
+        p1: {
+          name: cfg.player1Name || currentUser?.name || 'Játékos 1',
+          score: cfg.startScore || 501,
+          legs: 0, sets: 0, points: 0, darts: 0, legDarts: 0, throws: []
+        },
+        p2: {
+          name: cfg.opponentName || (cfg.mode === 'bot' ? `Bot (${cfg.botAvg || 75})` : 'Ellenfél'),
+          score: cfg.startScore || 501,
+          legs: 0, sets: 0, points: 0, darts: 0, legDarts: 0, throws: [],
+          lastThrow: '-'
+        }
+      };
+      currentDarts = [];
+      inputBuffer = '';
+      resetVisitFlags();
+      renderMatchUI();
+      navigate('match');
+      if (cfg.mode === 'local1v1' || cfg.mode === 'bot') {
+        openBulloffModal();
+      }
+    };
+
+    window.openBotSetup = () => {
+      setupConfig.mode = 'bot';
+      const el = document.getElementById('setup-title');
+      if (el) el.textContent = 'Bot elleni meccs';
+      navigate('setup');
+    };
+
+    window.openLocal1v1Setup = () => {
+      setupConfig.mode = 'local1v1';
+      const el = document.getElementById('setup-title');
+      if (el) el.textContent = 'Helyi 1v1 (1 telefonon)';
+      navigate('setup');
+    };
+
+    window.openClassicSetup = () => {
+      setupConfig.mode = 'classic';
+      const el = document.getElementById('setup-title');
+      if (el) el.textContent = '501 / 301 Klasszikus';
+      navigate('setup');
+    };
+
+    window.start121Game = () => {
+      window.startMatch({ mode: '121', startScore: 121, legsToWin: 99, format: 'legs', player1Name: currentUser?.name || 'Te', opponentName: 'Cél' });
+    };
+
+    window.startClockGame = () => {
+      clockState = { targetIdx: 0, darts: 0, hits: 0 };
+      navigate('clock');
+    };
+
     // --- ONLINE 1v1 SZOBA KEZELÉS (FIRESTORE) ---
     window.createOnlineRoom = async () => {
       if (!cloudEnabled || !db || !auth?.currentUser) {
