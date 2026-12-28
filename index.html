@@ -2382,6 +2382,127 @@
       document.getElementById('custom-modal').classList.remove('flex');
     }
 
+    // --- FIREBASE INICIALIZÁLÁS & FELHŐ MENTÉS ---
+    async function loadUserStats() {
+      if (cloudEnabled && db && auth?.currentUser) {
+        try {
+          const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'data', 'stats');
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            userStats = { ...userStats, ...snap.data() };
+          }
+          return;
+        } catch (e) {
+          console.warn('Firestore betöltési hiba:', e);
+        }
+      }
+      try {
+        const local = localStorage.getItem('hdt_road_stats');
+        if (local) userStats = { ...userStats, ...JSON.parse(local) };
+      } catch (e) {}
+    }
+
+    async function saveUserStats() {
+      try {
+        localStorage.setItem('hdt_road_stats', JSON.stringify(userStats));
+      } catch (e) {}
+      if (cloudEnabled && db && auth?.currentUser) {
+        try {
+          const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'data', 'stats');
+          await setDoc(ref, userStats, { merge: true });
+        } catch (e) {
+          console.warn('Firestore mentési hiba:', e);
+        }
+      }
+    }
+
+    window.switchAuthTab = (mode) => {
+      authMode = mode;
+      const isReg = mode === 'register';
+      document.getElementById('field-name')?.classList.toggle('hidden', !isReg);
+      const btn = document.getElementById('auth-submit-btn');
+      if (btn) btn.textContent = isReg ? 'Fiók létrehozása' : 'Belépés';
+      const loginTab = document.getElementById('tab-login');
+      const regTab = document.getElementById('tab-register');
+      if (loginTab) loginTab.className = `flex-1 py-2 text-sm font-semibold rounded-lg transition ${!isReg ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'}`;
+      if (regTab) regTab.className = `flex-1 py-2 text-sm font-semibold rounded-lg transition ${isReg ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'}`;
+    };
+
+    window.handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const name = document.getElementById('auth-name').value.trim() || 'Játékos';
+      if (!cloudEnabled || !auth) {
+        toast('Felhőkapcsolat nem elérhető – használd a Vendég belépést!', 'error');
+        return;
+      }
+      try {
+        if (authMode === 'register') {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          await updateProfile(cred.user, { displayName: name });
+          currentUser = { uid: cred.user.uid, name };
+          await saveUserStats();
+          toast('Fiók sikeresen létrehozva!', 'success');
+        } else {
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          currentUser = { uid: cred.user.uid, name: cred.user.displayName || email.split('@')[0] };
+          await loadUserStats();
+          toast(`Üdv újra, ${currentUser.name}!`, 'success');
+        }
+        enterApp();
+      } catch (err) {
+        let msg = 'Hiba történt a bejelentkezés során.';
+        if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+          msg = 'Hibás e-mail cím vagy jelszó!';
+        } else if (err.code === 'auth/email-already-in-use') {
+          msg = 'Ez az e-mail cím már regisztrálva van!';
+        } else if (err.code === 'auth/weak-password') {
+          msg = 'A jelszónak legalább 6 karakteresnek kell lennie!';
+        }
+        toast(msg, 'error');
+      }
+    };
+
+    function initFirebase() {
+      const statusEl = document.getElementById('cloud-status-auth');
+      try {
+        const firebaseConfig = {
+          apiKey: "AIzaSyDk4AhAU4q6oxNY7ujDq3sFfVt5QAEaeHc",
+          authDomain: "hdt-road.firebaseapp.com",
+          databaseURL: "https://hdt-road-default-rtdb.europe-west1.firebasedatabase.app",
+          projectId: "hdt-road",
+          storageBucket: "hdt-road.firebasestorage.app",
+          messagingSenderId: "962745369810",
+          appId: "1:962745369810:web:87e5a31c27e2b1b956590b",
+          measurementId: "G-35BLLYEF66"
+        };
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        cloudEnabled = true;
+        if (statusEl) {
+          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-dart-green inline-block"></span> Felhőkapcsolat aktív (Firebase)';
+        }
+        onAuthStateChanged(auth, async (user) => {
+          if (user && !currentUser) {
+            currentUser = {
+              uid: user.uid,
+              name: user.displayName || (user.isAnonymous ? 'Vendég Játékos' : user.email?.split('@')[0] || 'Játékos')
+            };
+            await loadUserStats();
+            enterApp();
+          }
+        });
+      } catch (e) {
+        console.warn('Firebase init hiba:', e);
+        cloudEnabled = false;
+        if (statusEl) {
+          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> Offline / Helyi mód';
+        }
+      }
+    }
+
     initFirebase();
   </script>
 </body>
