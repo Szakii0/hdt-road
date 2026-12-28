@@ -1535,7 +1535,7 @@
       } else if (m.mode === 'bot' && !isCheckout) {
         m.turn = 'p2';
         renderMatchUI();
-        setTimeout(botThrowTurn, 650);
+        setTimeout(botThrowTurn, 1600);
         return;
       }
 
@@ -1563,26 +1563,26 @@
       currentMatch.p2.score = score;
       currentMatch.p2.lastThrow = '-';
       currentMatch.turn = 'p1';
-    }
-
-    // --- BOT DOBÁS LOGIKA ---
-    function botThrowTurn() {
-      if (!currentMatch || currentMatch.mode !== 'bot') return;
-      const m = currentMatch;
-      const rem = m.p2.score;
-      let throwScore = 0;
-
-      // Reális dobásgenerálás a kiválasztott átlag körül
+      // Reális dobásgenerálás a kiválasztott átlag körül (néha hibával)
       if (rem <= 170 && CHECKOUTS[rem]) {
-        const coChance = Math.min(0.65, (m.botAvg / 140));
-        if (Math.random() < coChance && rem <= 120) {
+        const coChance = Math.min(0.55, (m.botAvg / 155));
+        if (Math.random() < 0.14) {
+          // Néha teljesen elrontja a kiszállót / bust
+          throwScore = 0;
+        } else if (Math.random() < coChance && rem <= 120) {
           throwScore = rem;
         } else {
-          throwScore = Math.max(20, Math.min(rem - 2, Math.round(rem * (0.4 + Math.random() * 0.45))));
+          throwScore = Math.max(10, Math.min(rem - 2, Math.round(rem * (0.35 + Math.random() * 0.45))));
         }
       } else {
-        const variance = (Math.random() - 0.5) * 44;
-        throwScore = Math.round(Math.max(11, Math.min(180, m.botAvg + variance)));
+        const missChance = Math.max(0.08, Math.min(0.28, (110 - m.botAvg) / 260));
+        if (Math.random() < missChance) {
+          // Gyengébb, hibás kör (pl. 11–35 pont)
+          throwScore = Math.round(11 + Math.random() * 24);
+        } else {
+          const variance = (Math.random() - 0.5) * 44;
+          throwScore = Math.round(Math.max(11, Math.min(180, m.botAvg + variance)));
+        }
       }
 
       if (m.p2.score - throwScore < 0 || m.p2.score - throwScore === 1) throwScore = 0;
@@ -2212,6 +2212,29 @@
       dartMultiplier = 1;
       window.setDartMultiplier(1);
       renderDartInputUI();
+      if (currentDarts.length === 3) {
+        setTimeout(() => {
+          if (currentDarts.length === 3 && currentMatch && currentMatch.turn === 'p1') {
+            window.submitDartVisit();
+          }
+        }, 450);
+      }
+    };
+
+    window.addSpecialDart = (label, value, mult) => {
+      if (!currentMatch || currentMatch.turn !== 'p1' || currentDarts.length >= 3) return;
+      currentDarts.push({ label, value, mult });
+      if (value === 0) visitFlags.misses++;
+      dartMultiplier = 1;
+      window.setDartMultiplier(1);
+      renderDartInputUI();
+      if (currentDarts.length === 3) {
+        setTimeout(() => {
+          if (currentDarts.length === 3 && currentMatch && currentMatch.turn === 'p1') {
+            window.submitDartVisit();
+          }
+        }, 450);
+      }
     };
 
     window.addSpecialDart = (label, value, mult) => {
