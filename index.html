@@ -535,19 +535,6 @@
           </button>
         </div>
 
-        <!-- Gyors kör-jelzők (tripla nélküli kör, szektorhiba, kiszálló kísérlet) -->
-        <div class="flex flex-wrap gap-2 items-center justify-between bg-dart-card border border-dart-border rounded-2xl px-3 py-2">
-          <button id="toggle-triple-btn" onclick="toggleVisitFlag('hadTriple')" class="btn-press flex-1 min-w-[100px] py-1.5 px-2 rounded-xl text-[11px] font-bold border border-zinc-700 bg-zinc-900 text-zinc-400 flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-bolt"></i> <span>Volt tripla</span>
-          </button>
-          <button id="toggle-miss-btn" onclick="incrementVisitMiss()" class="btn-press flex-1 min-w-[110px] py-1.5 px-2 rounded-xl text-[11px] font-bold border border-zinc-700 bg-zinc-900 text-zinc-400 flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-triangle-exclamation text-dart-red"></i> Szektorhiba: <strong id="visit-miss-count" class="text-white">0</strong>
-          </button>
-          <button id="toggle-co-btn" onclick="toggleVisitFlag('coAttempt')" class="btn-press flex-1 min-w-[100px] py-1.5 px-2 rounded-xl text-[11px] font-bold border border-zinc-700 bg-zinc-900 text-zinc-400 flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-bullseye text-dart-gold"></i> <span>CO kísérlet</span>
-          </button>
-        </div>
-
         <!-- Gyorsgombok (Preset dobások) -->
         <div class="grid grid-cols-5 gap-1.5">
           <button onclick="submitScore(26)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-zinc-500 text-sm font-bold text-zinc-300 tabular-nums">26</button>
@@ -1928,6 +1915,23 @@
       }
       if (inputMode === 'dart') {
         document.getElementById('score-input-display').textContent = sum;
+        if (currentMatch && currentMatch.turn === 'p1') {
+          const liveRem = currentMatch.p1.score - sum;
+          const p1ScoreEl = document.getElementById('p1-score');
+          if (p1ScoreEl) {
+            p1ScoreEl.textContent = (liveRem < 0 || liveRem === 1) ? 'BUST' : liveRem;
+          }
+          const hintBar = document.getElementById('checkout-hint-bar');
+          const hintText = document.getElementById('checkout-hint-text');
+          if (hintBar && hintText) {
+            if (liveRem >= 2 && CHECKOUTS[liveRem]) {
+              hintBar.classList.remove('hidden');
+              hintText.textContent = CHECKOUTS[liveRem];
+            } else {
+              hintBar.classList.add('hidden');
+            }
+          }
+        }
       }
     }
 
