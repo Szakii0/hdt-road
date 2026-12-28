@@ -1415,12 +1415,27 @@
       try {
         const snap = await getDoc(roomRef);
         if (!snap.exists()) { toast('Nem található ilyen szoba!', 'error'); return; }
-        await updateDoc(roomRef, { guestUid: auth.currentUser.uid, guestName: currentUser?.name || 'Vendég', status: 'playing', updatedAt: Date.now() });
+        const data = snap.data();
+        const guestName = currentUser?.name || 'Vendég';
+        await updateDoc(roomRef, { guestUid: auth.currentUser.uid, guestName, status: 'playing', updatedAt: Date.now() });
         onlineRoomCode = code;
         toast(`Csatlakoztál: ${code}`, 'success');
+        document.getElementById('online-waiting-box')?.classList.add('hidden');
+        // Azonnal bedobjuk a csatlakozó játékost a meccsbe
+        if (!currentMatch) {
+          startMatch({
+            mode: 'online',
+            startScore: data.startScore || 501,
+            legsToWin: data.legsToWin || 3,
+            format: 'legs',
+            player1Name: guestName,
+            opponentName: data.hostName || 'Ellenfél'
+          });
+        }
         listenToOnlineRoom(code, false);
       } catch (err) {
-        toast('Hiba a csatlakozáskor.', 'error');
+        console.error('Online csatlakozási hiba:', err);
+        toast('Hiba a csatlakozáskor: ' + (err.message || err), 'error');
       }
     };
 
@@ -1430,7 +1445,7 @@
       roomUnsubscribe = onSnapshot(roomRef, (snap) => {
         if (!snap.exists()) { onlineRoomCode = null; return; }
         const data = snap.data();
-        if (data.status === 'playing' && !currentMatch) {
+        if (data.status === 'playing' && (!currentMatch || currentMatch.mode !== 'online')) {
           document.getElementById('online-waiting-box')?.classList.add('hidden');
           startMatch({
             mode: 'online', startScore: data.startScore || 501, legsToWin: data.legsToWin || 3, format: 'legs',
@@ -1449,6 +1464,9 @@
           }
           renderMatchUI();
         }
+      }, (err) => {
+        console.error('Firestore onSnapshot hiba:', err);
+        toast('Szoba szinkronizálási hiba!', 'error');
       });
     }
 
