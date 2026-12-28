@@ -1563,6 +1563,14 @@
       currentMatch.p2.score = score;
       currentMatch.p2.lastThrow = '-';
       currentMatch.turn = 'p1';
+    }
+
+    function botThrowTurn() {
+      if (!currentMatch || currentMatch.mode !== 'bot' || currentMatch.turn !== 'p2') return;
+      const m = currentMatch;
+      const rem = m.p2.score;
+      let throwScore = 0;
+
       // Reális dobásgenerálás a kiválasztott átlag körül (néha hibával)
       if (rem <= 170 && CHECKOUTS[rem]) {
         const coChance = Math.min(0.55, (m.botAvg / 155));
