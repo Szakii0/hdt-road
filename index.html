@@ -1717,10 +1717,10 @@
       currentMatch.p2.score = score;
       currentMatch.p2.lastThrow = '-';
 
-      if (currentMatch.mode === 'bot') {
+      if (currentMatch.mode === 'bot' || currentMatch.mode === 'local1v1') {
         currentMatch.legStarter = currentMatch.legStarter === 'p1' ? 'p2' : 'p1';
         currentMatch.turn = currentMatch.legStarter;
-        if (currentMatch.turn === 'p2') {
+        if (currentMatch.mode === 'bot' && currentMatch.turn === 'p2') {
           setTimeout(botThrowTurn, 1600);
         }
       } else {
@@ -2343,22 +2343,6 @@
       if (currentDarts.length === 3) {
         setTimeout(() => {
           if (currentDarts.length === 3 && canUserInputNow()) {
-            window.submitDartVisit();
-          }
-        }, 450);
-      }
-    };
-
-    window.addSpecialDart = (label, value, mult) => {
-      if (!currentMatch || currentMatch.turn !== 'p1' || currentDarts.length >= 3) return;
-      currentDarts.push({ label, value, mult });
-      if (value === 0) visitFlags.misses++;
-      dartMultiplier = 1;
-      window.setDartMultiplier(1);
-      renderDartInputUI();
-      if (currentDarts.length === 3) {
-        setTimeout(() => {
-          if (currentDarts.length === 3 && currentMatch && currentMatch.turn === 'p1') {
             window.submitDartVisit();
           }
         }, 450);
