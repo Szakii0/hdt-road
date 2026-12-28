@@ -525,17 +525,32 @@
             </div>
           </div>
           <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-zinc-800">
-            <video id="dart-cam-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            <video id="dart-cam-video" autoplay playsinline muted class="w-full h-full object-cover transition-transform duration-150 origin-center"></video>
             <canvas id="dart-cam-canvas" class="hidden"></canvas>
             <!-- Tábla célkereszt segédvonal -->
             <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div class="w-36 h-36 sm:w-44 sm:h-44 rounded-full border-2 border-dashed border-dart-green/60 flex items-center justify-center">
-                <div class="w-4 h-4 rounded-full border border-dart-gold/80"></div>
+              <div id="cam-reticle" class="w-36 h-36 sm:w-44 sm:h-44 rounded-full border-2 border-dashed border-dart-green/70 flex items-center justify-center transition-colors">
+                <div class="w-4 h-4 rounded-full border border-dart-gold/90"></div>
               </div>
             </div>
             <div id="cam-status-badge" class="absolute bottom-2 left-2 bg-black/75 backdrop-blur px-2.5 py-1 rounded-lg text-[10px] font-bold text-zinc-200 border border-zinc-700">
               Irányítsd a kamerát a táblára!
             </div>
+            <div id="cam-quality-badge" class="absolute top-2 right-2 bg-black/75 backdrop-blur px-2.5 py-1 rounded-lg text-[10px] font-bold text-zinc-300 border border-zinc-700">
+              Ellenőrzés...
+            </div>
+          </div>
+          <!-- Zoom vezérlő -->
+          <div class="bg-zinc-900/80 border border-zinc-800 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-[11px] font-bold text-zinc-300">
+              <span><i class="fa-solid fa-magnifying-glass-plus text-dart-gold mr-1"></i>Zoom: <span id="cam-zoom-value" class="text-dart-green tabular-nums">1.0x</span></span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="adjustCamZoom(-0.25)" class="btn-press w-7 h-7 rounded-lg bg-zinc-800 border border-zinc-700 text-white font-black text-xs">-</button>
+                <button onclick="setCamZoom(1)" class="btn-press px-2 h-7 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-[10px]">1x</button>
+                <button onclick="adjustCamZoom(0.25)" class="btn-press w-7 h-7 rounded-lg bg-zinc-800 border border-zinc-700 text-white font-black text-xs">+</button>
+              </div>
+            </div>
+            <input type="range" id="cam-zoom-slider" min="1" max="4" step="0.1" value="1" oninput="setCamZoom(this.value)" class="w-full" />
           </div>
           <p class="text-[11px] text-zinc-400">
             <strong class="text-dart-gold">Tipp (2 telefon):</strong> Nyisd meg az Online 1v1 szobát mindkét telefonon. Az egyik nézi a táblát, a másikon egy érintéssel beírhatod vagy javíthatod a pontot!
@@ -1012,6 +1027,7 @@
     let callerEnabled = true;
     let camStream = null;
     let camFacing = 'environment';
+    let camZoom = 1.0;
     let motionDetectEnabled = true;
     let motionInterval = null;
     let prevFrameData = null;
@@ -1115,19 +1131,78 @@
       }
     };
 
+    window.setCamZoom = (val) => {
+      camZoom = Math.min(4, Math.max(1, Number(val)));
+      const video = document.getElementById('dart-cam-video');
+      const slider = document.getElementById('cam-zoom-slider');
+      const label = document.getElementById('cam-zoom-value');
+      if (slider) slider.value = camZoom.toFixed(1);
+      if (label) label.textContent = `${camZoom.toFixed(1)}x`;
+      if (video) video.style.transform = `scale(${camZoom})`;
+
+      // Hardveres zoom támogatás, ha a telefon kamerája engedi
+      try {
+        const track = camStream?.getVideoTracks?.()[0];
+        if (track && typeof track.getCapabilities === 'function') {
+          const caps = track.getCapabilities();
+          if (caps.zoom) {
+            const target = Math.min(caps.zoom.max, Math.max(caps.zoom.min, camZoom));
+            track.applyConstraints({ advanced: [{ zoom: target }] }).catch(() => {});
+          }
+        }
+      } catch (e) {}
+    };
+
+    window.adjustCamZoom = (delta) => {
+      window.setCamZoom(camZoom + delta);
+    };
+
     function startMotionLoop() {
       if (motionInterval) clearInterval(motionInterval);
       const video = document.getElementById('dart-cam-video');
       const canvas = document.getElementById('dart-cam-canvas');
       const badge = document.getElementById('cam-status-badge');
+      const qualityBadge = document.getElementById('cam-quality-badge');
+      const reticle = document.getElementById('cam-reticle');
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       canvas.width = 64;
       canvas.height = 48;
 
       motionInterval = setInterval(() => {
-        if (!motionDetectEnabled || !video || video.readyState < 2) return;
+        if (!video || video.readyState < 2) return;
         ctx.drawImage(video, 0, 0, 64, 48);
         const frame = ctx.getImageData(0, 0, 64, 48).data;
+
+        // Képminőség (fényerő + kontraszt) ellenőrzése a tábla láthatóságához
+        let sumLum = 0;
+        let sumLumSq = 0;
+        let count = 0;
+        for (let i = 0; i < frame.length; i += 16) {
+          const lum = 0.299 * frame[i] + 0.587 * frame[i + 1] + 0.114 * frame[i + 2];
+          sumLum += lum;
+          sumLumSq += lum * lum;
+          count++;
+        }
+        const meanLum = sumLum / count;
+        const stdLum = Math.sqrt(Math.max(0, (sumLumSq / count) - (meanLum * meanLum)));
+
+        if (qualityBadge && reticle) {
+          if (meanLum < 55) {
+            qualityBadge.textContent = 'Túl sötét';
+            qualityBadge.className = 'absolute top-2 right-2 bg-red-950/90 px-2.5 py-1 rounded-lg text-[10px] font-bold text-dart-red border border-red-500/50';
+            reticle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full border-2 border-dashed border-dart-red/80 flex items-center justify-center transition-colors';
+          } else if (stdLum < 22) {
+            qualityBadge.textContent = 'Gyenge kontraszt';
+            qualityBadge.className = 'absolute top-2 right-2 bg-amber-950/90 px-2.5 py-1 rounded-lg text-[10px] font-bold text-dart-gold border border-amber-500/50';
+            reticle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full border-2 border-dashed border-dart-gold/80 flex items-center justify-center transition-colors';
+          } else {
+            qualityBadge.textContent = 'Jól látható a tábla';
+            qualityBadge.className = 'absolute top-2 right-2 bg-emerald-950/90 px-2.5 py-1 rounded-lg text-[10px] font-bold text-dart-green border border-emerald-500/50';
+            reticle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full border-2 border-dashed border-dart-green/80 flex items-center justify-center transition-colors';
+          }
+        }
+
+        if (!motionDetectEnabled) return;
         if (prevFrameData) {
           let diff = 0;
           for (let i = 0; i < frame.length; i += 16) {
