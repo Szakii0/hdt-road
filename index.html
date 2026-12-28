@@ -89,6 +89,29 @@
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
+    /* Meccs közben ne görgessen a képernyő */
+    body.match-lock {
+      overflow: hidden;
+      height: 100dvh;
+    }
+    body.match-lock #app-shell {
+      height: 100dvh;
+      overflow: hidden;
+      padding-bottom: 0;
+    }
+    body.match-lock main {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: 0.5rem;
+    }
+    body.match-lock #view-match.active {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-dart-bg text-zinc-100 selection:bg-dart-green/30 selection:text-emerald-200">
@@ -544,7 +567,7 @@
       <!-- ==================================== -->
       <!-- 5. MECCS / SZÁMOLÓGÉP NÉZET          -->
       <!-- ==================================== -->
-      <section id="view-match" class="view-section space-y-3">
+      <section id="view-match" class="view-section space-y-2">
         <!-- Felső sáv: mód + kilépés -->
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
@@ -630,30 +653,30 @@
         </div>
 
         <!-- Eredményjelző (Scoreboard) -->
-        <div id="scoreboard-grid" class="grid grid-cols-2 gap-3">
+        <div id="scoreboard-grid" class="grid grid-cols-2 gap-2">
           <!-- 1. játékos (Te) -->
-          <div id="p1-card" class="bg-dart-card border-2 border-dart-green rounded-2xl p-3.5 text-center transition">
-            <div class="flex items-center justify-center gap-1.5 mb-1">
-              <span id="p1-name" class="text-xs font-bold text-zinc-300 truncate">Te</span>
+          <div id="p1-card" class="bg-dart-card border-2 border-dart-green rounded-2xl p-2.5 text-center transition">
+            <div class="flex items-center justify-center gap-1.5 mb-0.5">
+              <span id="p1-name" class="text-[11px] font-bold text-zinc-300 truncate">Te</span>
               <span id="p1-sets" class="hidden text-[10px] font-black bg-amber-500/20 text-dart-gold px-1.5 py-0.5 rounded tabular-nums">0</span>
               <span id="p1-legs" class="text-[10px] font-black bg-zinc-800 text-dart-green px-1.5 py-0.5 rounded tabular-nums">0</span>
             </div>
-            <div id="p1-score" class="text-5xl font-black text-white tabular-nums leading-none my-1">501</div>
-            <div class="flex justify-center gap-3 text-[11px] text-zinc-400 mt-2 tabular-nums">
+            <div id="p1-score" class="text-4xl font-black text-white tabular-nums leading-none my-0.5">501</div>
+            <div class="flex justify-center gap-3 text-[10px] text-zinc-400 mt-1 tabular-nums">
               <span>Átl: <strong id="p1-avg" class="text-white">0.0</strong></span>
               <span>F9: <strong id="p1-f9" class="text-white">0.0</strong></span>
             </div>
           </div>
 
           <!-- 2. játékos (Bot / Online ellenfél) -->
-          <div id="p2-card" class="bg-dart-card border border-dart-border rounded-2xl p-3.5 text-center transition">
-            <div class="flex items-center justify-center gap-1.5 mb-1">
-              <span id="p2-name" class="text-xs font-bold text-zinc-400 truncate">Bot</span>
+          <div id="p2-card" class="bg-dart-card border border-dart-border rounded-2xl p-2.5 text-center transition">
+            <div class="flex items-center justify-center gap-1.5 mb-0.5">
+              <span id="p2-name" class="text-[11px] font-bold text-zinc-400 truncate">Bot</span>
               <span id="p2-sets" class="hidden text-[10px] font-black bg-amber-500/20 text-dart-gold px-1.5 py-0.5 rounded tabular-nums">0</span>
               <span id="p2-legs" class="text-[10px] font-black bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded tabular-nums">0</span>
             </div>
-            <div id="p2-score" class="text-5xl font-black text-zinc-300 tabular-nums leading-none my-1">501</div>
-            <div class="flex justify-center gap-3 text-[11px] text-zinc-400 mt-2 tabular-nums">
+            <div id="p2-score" class="text-4xl font-black text-zinc-300 tabular-nums leading-none my-0.5">501</div>
+            <div class="flex justify-center gap-3 text-[10px] text-zinc-400 mt-1 tabular-nums">
               <span>Átl: <strong id="p2-avg" class="text-zinc-200">0.0</strong></span>
               <span id="p2-last-wrap">Utolsó: <strong id="p2-last" class="text-dart-gold">-</strong></span>
             </div>
@@ -661,141 +684,126 @@
         </div>
 
         <!-- Kiszálló segédlet sáv -->
-        <div id="checkout-hint-bar" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2 flex items-center justify-between">
-          <span class="text-xs font-bold text-dart-gold flex items-center gap-1.5">
-            <i class="fa-solid fa-lightbulb"></i> Kiszálló javaslat:
+        <div id="checkout-hint-bar" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-1.5 flex items-center justify-between">
+          <span class="text-[11px] font-bold text-dart-gold flex items-center gap-1.5">
+            <i class="fa-solid fa-lightbulb"></i> Kiszálló:
           </span>
-          <span id="checkout-hint-text" class="text-sm font-black tracking-wide text-white">T20 D20</span>
+          <span id="checkout-hint-text" class="text-xs font-black tracking-wide text-white">T20 D20</span>
         </div>
 
         <!-- Bevitt pont kijelző -->
-        <div class="bg-zinc-900 border border-dart-border rounded-2xl px-4 py-2.5 flex items-center justify-between">
-          <button onclick="undoLastThrow()" class="btn-press px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+        <div class="bg-zinc-900 border border-dart-border rounded-xl px-3 py-1.5 flex items-center justify-between">
+          <button onclick="undoLastThrow()" class="btn-press px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-300 flex items-center gap-1">
             <i class="fa-solid fa-rotate-left"></i> Vissza
           </button>
-          <div id="score-input-display" class="text-4xl font-black text-dart-green tabular-nums tracking-wider min-w-[90px] text-center">0</div>
-          <button onclick="clearInput()" class="btn-press px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-400">
+          <div id="score-input-display" class="text-3xl font-black text-dart-green tabular-nums tracking-wider min-w-[70px] text-center">0</div>
+          <button onclick="clearInput()" class="btn-press px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-400">
             Törlés
           </button>
         </div>
 
         <!-- Beviteli mód váltó (Nyilanként vs Összeg) -->
         <div class="flex bg-zinc-900 p-1 rounded-xl border border-zinc-800 gap-1">
-          <button id="mode-dart-btn" onclick="setInputMode('dart')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-dart-green text-zinc-950 transition flex items-center justify-center gap-1.5">
+          <button id="mode-dart-btn" onclick="setInputMode('dart')" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-dart-green text-zinc-950 transition flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-bullseye"></i> Nyilanként (T20, 5, 1)
           </button>
-          <button id="mode-total-btn" onclick="setInputMode('total')" class="flex-1 py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition flex items-center justify-center gap-1.5">
+          <button id="mode-total-btn" onclick="setInputMode('total')" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold text-zinc-400 hover:text-white transition flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-calculator"></i> Összeg (pl. 66)
           </button>
         </div>
 
-        <!-- Gyorsgombok (Preset dobások) -->
-        <div class="grid grid-cols-5 gap-1.5">
-          <button onclick="submitScore(26)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-zinc-500 text-sm font-bold text-zinc-300 tabular-nums">26</button>
-          <button onclick="submitScore(41)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-zinc-500 text-sm font-bold text-zinc-300 tabular-nums">41</button>
-          <button onclick="submitScore(45)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-zinc-500 text-sm font-bold text-zinc-300 tabular-nums">45</button>
-          <button onclick="submitScore(60)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-dart-green text-sm font-bold text-white tabular-nums">60</button>
-          <button onclick="submitScore(81)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-dart-green text-sm font-bold text-white tabular-nums">81</button>
-          <button onclick="submitScore(85)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-dart-green text-sm font-bold text-white tabular-nums">85</button>
-          <button onclick="submitScore(100)" class="btn-press py-2 rounded-xl bg-dart-card border border-emerald-500/40 text-sm font-extrabold text-dart-green tabular-nums">100</button>
-          <button onclick="submitScore(121)" class="btn-press py-2 rounded-xl bg-dart-card border border-emerald-500/40 text-sm font-extrabold text-dart-green tabular-nums">121</button>
-          <button onclick="submitScore(140)" class="btn-press py-2 rounded-xl bg-dart-card border border-amber-500/40 text-sm font-extrabold text-dart-gold tabular-nums">140</button>
-          <button onclick="submitScore(180)" class="btn-press py-2 rounded-xl bg-red-500/15 border border-red-500/50 text-sm font-black text-dart-red tabular-nums">180</button>
-        </div>
-
         <!-- Numerikus billentyűzet -->
-        <div id="total-input-panel" class="hidden space-y-2">
-        <div class="grid grid-cols-3 gap-2">
-          <button onclick="appendDigit('1')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">1</button>
-          <button onclick="appendDigit('2')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">2</button>
-          <button onclick="appendDigit('3')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">3</button>
-          <button onclick="appendDigit('4')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">4</button>
-          <button onclick="appendDigit('5')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">5</button>
-          <button onclick="appendDigit('6')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">6</button>
-          <button onclick="appendDigit('7')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">7</button>
-          <button onclick="appendDigit('8')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">8</button>
-          <button onclick="appendDigit('9')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">9</button>
-          <button onclick="submitScore(0)" class="btn-press h-14 rounded-2xl bg-zinc-900 border border-dart-border text-sm font-bold text-dart-red">0 / Bust</button>
-          <button onclick="appendDigit('0')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">0</button>
-          <button onclick="submitInput()" class="btn-press h-14 rounded-2xl bg-dart-green hover:bg-emerald-400 text-zinc-950 text-lg font-black flex items-center justify-center gap-1">
+        <div id="total-input-panel" class="hidden space-y-1.5">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button onclick="appendDigit('1')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">1</button>
+          <button onclick="appendDigit('2')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">2</button>
+          <button onclick="appendDigit('3')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">3</button>
+          <button onclick="appendDigit('4')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">4</button>
+          <button onclick="appendDigit('5')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">5</button>
+          <button onclick="appendDigit('6')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">6</button>
+          <button onclick="appendDigit('7')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">7</button>
+          <button onclick="appendDigit('8')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">8</button>
+          <button onclick="appendDigit('9')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">9</button>
+          <button onclick="submitScore(0)" class="btn-press h-12 rounded-xl bg-zinc-900 border border-dart-border text-xs font-bold text-dart-red">0 / Bust</button>
+          <button onclick="appendDigit('0')" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-xl font-bold text-white">0</button>
+          <button onclick="submitInput()" class="btn-press h-12 rounded-xl bg-dart-green hover:bg-emerald-400 text-zinc-950 text-base font-black flex items-center justify-center gap-1">
             OK <i class="fa-solid fa-check"></i>
           </button>
         </div>
         </div>
 
         <!-- Nyilankénti (T20, 5, 1) bevitel panel -->
-        <div id="dart-input-panel" class="space-y-2.5">
+        <div id="dart-input-panel" class="space-y-1.5">
           <!-- 3 nyíl kijelző -->
-          <div class="grid grid-cols-3 gap-2">
-            <div id="dart-slot-0" class="bg-dart-card border border-zinc-700 rounded-xl py-2 text-center">
-              <div class="text-[10px] text-zinc-500 font-bold">1. NYÍL</div>
-              <div class="text-lg font-black text-white tabular-nums">-</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div id="dart-slot-0" class="bg-dart-card border border-zinc-700 rounded-xl py-1 text-center">
+              <div class="text-[9px] text-zinc-500 font-bold">1. NYÍL</div>
+              <div class="text-base font-black text-white tabular-nums">-</div>
             </div>
-            <div id="dart-slot-1" class="bg-dart-card border border-zinc-700 rounded-xl py-2 text-center">
-              <div class="text-[10px] text-zinc-500 font-bold">2. NYÍL</div>
-              <div class="text-lg font-black text-white tabular-nums">-</div>
+            <div id="dart-slot-1" class="bg-dart-card border border-zinc-700 rounded-xl py-1 text-center">
+              <div class="text-[9px] text-zinc-500 font-bold">2. NYÍL</div>
+              <div class="text-base font-black text-white tabular-nums">-</div>
             </div>
-            <div id="dart-slot-2" class="bg-dart-card border border-zinc-700 rounded-xl py-2 text-center">
-              <div class="text-[10px] text-zinc-500 font-bold">3. NYÍL</div>
-              <div class="text-lg font-black text-white tabular-nums">-</div>
+            <div id="dart-slot-2" class="bg-dart-card border border-zinc-700 rounded-xl py-1 text-center">
+              <div class="text-[9px] text-zinc-500 font-bold">3. NYÍL</div>
+              <div class="text-base font-black text-white tabular-nums">-</div>
             </div>
           </div>
 
           <!-- Szorzó választó (Szimpla / Dupla / Tripla) -->
-          <div class="grid grid-cols-3 gap-2">
-            <button id="mult-btn-1" onclick="setDartMultiplier(1)" class="btn-press py-2.5 rounded-xl font-extrabold text-xs border border-dart-green bg-dart-green/20 text-dart-green">
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="mult-btn-1" onclick="setDartMultiplier(1)" class="btn-press py-2 rounded-xl font-extrabold text-[11px] border border-dart-green bg-dart-green/20 text-dart-green">
               Szimpla (S)
             </button>
-            <button id="mult-btn-2" onclick="setDartMultiplier(2)" class="btn-press py-2.5 rounded-xl font-extrabold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">
+            <button id="mult-btn-2" onclick="setDartMultiplier(2)" class="btn-press py-2 rounded-xl font-extrabold text-[11px] border border-zinc-700 bg-zinc-900 text-zinc-300">
               Dupla (D)
             </button>
-            <button id="mult-btn-3" onclick="setDartMultiplier(3)" class="btn-press py-2.5 rounded-xl font-extrabold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">
+            <button id="mult-btn-3" onclick="setDartMultiplier(3)" class="btn-press py-2 rounded-xl font-extrabold text-[11px] border border-zinc-700 bg-zinc-900 text-zinc-300">
               Tripla (T)
             </button>
           </div>
 
           <!-- Szektorok 1-20 -->
-          <div class="grid grid-cols-5 gap-1.5">
-            <button onclick="addDartHit(20)" class="btn-press h-12 rounded-xl bg-dart-card border border-emerald-500/40 text-base font-black text-white tabular-nums">20</button>
-            <button onclick="addDartHit(19)" class="btn-press h-12 rounded-xl bg-dart-card border border-emerald-500/30 text-base font-black text-white tabular-nums">19</button>
-            <button onclick="addDartHit(18)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-white tabular-nums">18</button>
-            <button onclick="addDartHit(17)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-white tabular-nums">17</button>
-            <button onclick="addDartHit(16)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-white tabular-nums">16</button>
-            <button onclick="addDartHit(15)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-200 tabular-nums">15</button>
-            <button onclick="addDartHit(14)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-200 tabular-nums">14</button>
-            <button onclick="addDartHit(13)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-200 tabular-nums">13</button>
-            <button onclick="addDartHit(12)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-200 tabular-nums">12</button>
-            <button onclick="addDartHit(11)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-200 tabular-nums">11</button>
-            <button onclick="addDartHit(10)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">10</button>
-            <button onclick="addDartHit(9)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">9</button>
-            <button onclick="addDartHit(8)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">8</button>
-            <button onclick="addDartHit(7)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">7</button>
-            <button onclick="addDartHit(6)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">6</button>
-            <button onclick="addDartHit(5)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">5</button>
-            <button onclick="addDartHit(4)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">4</button>
-            <button onclick="addDartHit(3)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">3</button>
-            <button onclick="addDartHit(2)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">2</button>
-            <button onclick="addDartHit(1)" class="btn-press h-12 rounded-xl bg-dart-card border border-dart-border text-base font-bold text-zinc-300 tabular-nums">1</button>
+          <div class="grid grid-cols-5 gap-1">
+            <button onclick="addDartHit(20)" class="btn-press h-9 rounded-lg bg-dart-card border border-emerald-500/40 text-sm font-black text-white tabular-nums">20</button>
+            <button onclick="addDartHit(19)" class="btn-press h-9 rounded-lg bg-dart-card border border-emerald-500/30 text-sm font-black text-white tabular-nums">19</button>
+            <button onclick="addDartHit(18)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-white tabular-nums">18</button>
+            <button onclick="addDartHit(17)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-white tabular-nums">17</button>
+            <button onclick="addDartHit(16)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-white tabular-nums">16</button>
+            <button onclick="addDartHit(15)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-200 tabular-nums">15</button>
+            <button onclick="addDartHit(14)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-200 tabular-nums">14</button>
+            <button onclick="addDartHit(13)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-200 tabular-nums">13</button>
+            <button onclick="addDartHit(12)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-200 tabular-nums">12</button>
+            <button onclick="addDartHit(11)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-200 tabular-nums">11</button>
+            <button onclick="addDartHit(10)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">10</button>
+            <button onclick="addDartHit(9)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">9</button>
+            <button onclick="addDartHit(8)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">8</button>
+            <button onclick="addDartHit(7)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">7</button>
+            <button onclick="addDartHit(6)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">6</button>
+            <button onclick="addDartHit(5)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">5</button>
+            <button onclick="addDartHit(4)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">4</button>
+            <button onclick="addDartHit(3)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">3</button>
+            <button onclick="addDartHit(2)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">2</button>
+            <button onclick="addDartHit(1)" class="btn-press h-9 rounded-lg bg-dart-card border border-dart-border text-sm font-bold text-zinc-300 tabular-nums">1</button>
           </div>
 
           <!-- Bull, Mellé, Vissza, Küldés -->
-          <div class="grid grid-cols-4 gap-2">
-            <button onclick="addSpecialDart('25', 25, 1)" class="btn-press h-12 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-xs font-extrabold text-dart-green">25</button>
-            <button onclick="addSpecialDart('BULL', 50, 2)" class="btn-press h-12 rounded-xl bg-red-950/60 border border-red-500/50 text-xs font-black text-dart-red">BULL (50)</button>
-            <button onclick="addSpecialDart('0', 0, 0)" class="btn-press h-12 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-400">0 / Mellé</button>
-            <button onclick="submitDartVisit()" class="btn-press h-12 rounded-xl bg-dart-green hover:bg-emerald-400 text-zinc-950 text-sm font-black flex items-center justify-center gap-1">
+          <div class="grid grid-cols-4 gap-1.5">
+            <button onclick="addSpecialDart('25', 25, 1)" class="btn-press h-9 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-xs font-extrabold text-dart-green">25</button>
+            <button onclick="addSpecialDart('BULL', 50, 2)" class="btn-press h-9 rounded-lg bg-red-950/60 border border-red-500/50 text-xs font-black text-dart-red">BULL (50)</button>
+            <button onclick="addSpecialDart('0', 0, 0)" class="btn-press h-9 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-400">0 / Mellé</button>
+            <button onclick="submitDartVisit()" class="btn-press h-9 rounded-lg bg-dart-green hover:bg-emerald-400 text-zinc-950 text-xs font-black flex items-center justify-center gap-1">
               OK <i class="fa-solid fa-check"></i>
             </button>
           </div>
-          <button onclick="removeLastDart()" class="btn-press w-full py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-zinc-400 hover:text-white flex items-center justify-center gap-1.5">
+          <button onclick="removeLastDart()" class="btn-press w-full py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-zinc-400 hover:text-white flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-delete-left"></i> Utolsó nyíl törlése
           </button>
         </div>
 
         <!-- Körönkénti dobásnapló -->
-        <div class="bg-dart-card border border-dart-border rounded-2xl p-3">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-2">Dobásnapló (Legutóbbi körök)</div>
-          <div id="throw-history-log" class="flex gap-2 overflow-x-auto pb-1 text-xs tabular-nums">
+        <div class="bg-dart-card border border-dart-border rounded-xl px-2.5 py-1.5">
+          <div id="throw-history-log" class="flex gap-2 overflow-x-auto text-[11px] tabular-nums">
             <span class="text-zinc-600">Még nincs dobás ebben a legben.</span>
           </div>
         </div>
@@ -1413,6 +1421,7 @@
       document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
       const target = document.getElementById('view-' + viewId);
       if (target) target.classList.add('active');
+      document.body.classList.toggle('match-lock', viewId === 'match');
       window.scrollTo({ top: 0, behavior: 'instant' });
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -1421,24 +1430,25 @@
         btn.classList.toggle('bg-zinc-800/70', active && btn.closest('header'));
         btn.classList.toggle('text-zinc-400', !active);
       });
-
-      if (viewId === 'dashboard') updateDashboardUI();
-      if (viewId === 'stats') updateStatsUI();
-      if (viewId === 'profile') {
-        document.getElementById('profile-name').textContent = currentUser?.name || 'Játékos';
-        document.getElementById('profile-status').textContent = cloudEnabled ? 'Felhőfiók szinkronizálva' : 'Vendég / Lokális profil';
-      }
     };
+
+    function canUserInputNow() {
+      if (!currentMatch) return false;
+      if (currentMatch.mode === 'local1v1') return true;
+      return currentMatch.turn === 'p1';
+    }
+
     window.submitScore = (score) => {
-      if (!currentMatch || currentMatch.turn !== 'p1') return;
+      if (!canUserInputNow()) return;
       if (score < 0 || score > 180 || [179, 178, 176, 175, 173, 172, 169, 166, 163].includes(score)) {
         toast('Érvénytelen dobott pontszám!', 'error');
         return;
       }
 
-      const rem = currentMatch.p1.score - score;
+      const activePlayer = currentMatch.turn === 'p2' ? currentMatch.p2 : currentMatch.p1;
+      const rem = activePlayer.score - score;
       if (rem < 0 || rem === 1) {
-        userStats.busts++;
+        if (currentMatch.turn === 'p1') userStats.busts++;
         toast('BUST! Túldobás rögzítve.', 'error');
         applyMyThrow(0, 3, false);
         return;
@@ -1497,55 +1507,64 @@
     async function applyMyThrow(score, dartsUsed, isCheckout) {
       if (!currentMatch) return;
       const m = currentMatch;
-      const p1 = m.p1;
+      const isP1 = m.turn !== 'p2';
+      const active = isP1 ? m.p1 : m.p2;
 
-      p1.score -= score;
-      p1.points += score;
-      p1.darts += dartsUsed;
-      p1.legDarts += dartsUsed;
-      p1.throws.push(score);
+      active.score -= score;
+      active.points += score;
+      active.darts += dartsUsed;
+      active.legDarts += dartsUsed;
+      active.throws.push(score);
+      if (!isP1) active.lastThrow = score;
 
-      // Globális statisztika frissítés
-      userStats.totalPoints += score;
-      userStats.totalDarts += dartsUsed;
-      userStats.totalVisits++;
-      if (!visitFlags.hadTriple && score < 100) {
-        userStats.noTripleRounds++;
-      }
-      userStats.sectorMisses += visitFlags.misses;
-      if (visitFlags.coAttempt && !isCheckout) {
-        userStats.coAttempts++;
-      }
-
-      if (p1.legDarts <= 9) {
-        userStats.f9Points += score;
-        userStats.f9Darts += dartsUsed;
+      // Globális statisztika csak a saját (p1) dobásaidnál frissüljön
+      if (isP1) {
+        userStats.totalPoints += score;
+        userStats.totalDarts += dartsUsed;
+        userStats.totalVisits++;
+        if (!visitFlags.hadTriple && score < 100) {
+          userStats.noTripleRounds++;
+        }
+        userStats.sectorMisses += visitFlags.misses;
+        if (visitFlags.coAttempt && !isCheckout) {
+          userStats.coAttempts++;
+        }
+        if (active.legDarts <= 9) {
+          userStats.f9Points += score;
+          userStats.f9Darts += dartsUsed;
+        }
       }
 
       if (score === 180) {
-        userStats.tons180++;
+        if (isP1) userStats.tons180++;
         toast('180! ÓRIÁSI DOBÁS! 🔥', 'success');
         speakCaller('180', { rate: 0.95, pitch: 1.15 });
-      }
-      else if (score >= 140) {
-        userStats.tons140++;
+      } else if (score >= 140) {
+        if (isP1) userStats.tons140++;
         speakCaller(`${score}`, { rate: 0.95, pitch: 1.1 });
-      }
-      else if (score >= 100) {
-        userStats.tons100++;
+      } else if (score >= 100) {
+        if (isP1) userStats.tons100++;
         speakCaller(`${score}`, { rate: 1.0, pitch: 1.05 });
+      } else if (score >= 60) {
+        if (isP1) userStats.scores60++;
+        speakCaller(String(score));
+      } else if (score >= 40) {
+        if (isP1) userStats.scores40++;
+        speakCaller(String(score));
+      } else {
+        if (isP1) userStats.scoresLow++;
+        speakCaller(score === 0 ? 'Nulla' : String(score));
       }
-      else if (score >= 60) { userStats.scores60++; speakCaller(String(score)); }
-      else if (score >= 40) { userStats.scores40++; speakCaller(String(score)); }
-      else { userStats.scoresLow++; speakCaller(score === 0 ? 'Nulla' : String(score)); }
 
-      if (!isCheckout && m.mode === 'classic') {
-        announceRemaining(p1.score, true);
+      if (!isCheckout && (m.mode === 'classic' || m.mode === 'local1v1')) {
+        announceRemaining(active.score, true);
       }
 
       if (isCheckout) {
-        userStats.coAttempts++;
-        userStats.coHits++;
+        if (isP1) {
+          userStats.coAttempts++;
+          userStats.coHits++;
+        }
         if (m.mode === '121') {
           m.target121 = (m.target121 || 121) + 1;
           m.p1.legs++;
@@ -1561,37 +1580,42 @@
           return;
         }
 
-        p1.legs++;
-        userStats.legsPlayed++;
-        userStats.legsWon++;
-        if (score > userStats.highCheckout) userStats.highCheckout = score;
-        if (!userStats.bestLegDarts || p1.legDarts < userStats.bestLegDarts) userStats.bestLegDarts = p1.legDarts;
+        active.legs++;
+        if (isP1) {
+          userStats.legsPlayed++;
+          userStats.legsWon++;
+          if (score > userStats.highCheckout) userStats.highCheckout = score;
+          if (!userStats.bestLegDarts || active.legDarts < userStats.bestLegDarts) userStats.bestLegDarts = active.legDarts;
+        }
 
+        const opp = isP1 ? m.p2 : m.p1;
         if (m.format === 'sets') {
-          const isDecidingSet = (p1.sets === m.setsToWin - 1 && m.p2.sets === m.setsToWin - 1);
-          const wonSet = p1.legs >= m.legsPerSet && (!isDecidingSet || !m.twoClearDeciding || (p1.legs - m.p2.legs >= 2));
+          const isDecidingSet = (active.sets === m.setsToWin - 1 && opp.sets === m.setsToWin - 1);
+          const wonSet = active.legs >= m.legsPerSet && (!isDecidingSet || !m.twoClearDeciding || (active.legs - opp.legs >= 2));
           if (wonSet) {
-            p1.sets++;
-            p1.legs = 0;
-            m.p2.legs = 0;
-            toast(`Szettet nyertél! (${p1.sets} - ${m.p2.sets})`, 'success');
-            if (p1.sets >= m.setsToWin) {
-              await finishMatch(true);
+            active.sets++;
+            active.legs = 0;
+            opp.legs = 0;
+            toast(`${active.name} szettet nyert! (${m.p1.sets} - ${m.p2.sets})`, 'success');
+            if (active.sets >= m.setsToWin) {
+              await finishMatch(isP1);
               return;
             }
           }
           resetLeg(m.startScore);
         } else {
-          if (m.legsToWin && p1.legs >= m.legsToWin) {
-            await finishMatch(true);
+          if (m.legsToWin && active.legs >= m.legsToWin) {
+            await finishMatch(isP1);
             return;
           }
           resetLeg(m.startScore);
         }
-      } else if (m.mode === '121' && p1.legDarts >= 9) {
+      } else if (m.mode === '121' && m.p1.legDarts >= 9) {
         toast(`9 nyílból nem sikerült! Vissza 121-re.`, 'error');
         m.target121 = 121;
         resetLeg(121);
+      } else if (m.mode === 'local1v1') {
+        m.turn = isP1 ? 'p2' : 'p1';
       }
 
       if (m.mode === 'online' && onlineRoomCode) {
@@ -1608,6 +1632,69 @@
       resetVisitFlags();
       await saveUserStats();
       renderMatchUI();
+    }
+
+    function botThrowTurn() {
+      if (!currentMatch || currentMatch.mode !== 'bot' || currentMatch.turn !== 'p2') return;
+      const m = currentMatch;
+      const p2 = m.p2;
+      const targetAvg = m.botAvg || 75;
+
+      // Életszerű szórás: néha hibázik a bot is
+      let score = Math.round(targetAvg + (Math.random() - 0.5) * 38);
+      if (Math.random() < 0.16) score = Math.floor(11 + Math.random() * 26); // gyenge kör
+      score = Math.max(0, Math.min(180, score));
+
+      if (p2.score <= 170 && CHECKOUTS[p2.score] && Math.random() < (0.18 + (targetAvg - 40) / 160)) {
+        score = p2.score;
+      } else if (p2.score - score < 0 || p2.score - score === 1) {
+        score = 0; // Bust
+      }
+
+      p2.score -= score;
+      p2.points += score;
+      p2.darts += 3;
+      p2.legDarts += 3;
+      p2.lastThrow = score;
+
+      speakCaller(score === 0 ? 'Bot nulla' : `Bot ${score}`, { rate: 1.0, pitch: 0.95 });
+
+      if (p2.score === 0) {
+        p2.legs++;
+        userStats.legsPlayed++;
+        toast(`A Bot megnyerte a leget (${p2.name})!`, 'info');
+        if (m.legsToWin && p2.legs >= m.legsToWin) {
+          finishMatch(false);
+          return;
+        }
+        resetLeg(m.startScore);
+      } else {
+        m.turn = 'p1';
+        announceRemaining(m.p1.score, true);
+      }
+      renderMatchUI();
+    }
+
+    async function finishMatch(p1Won) {
+      if (!currentMatch) return;
+      const m = currentMatch;
+      const avg = m.p1.darts > 0 ? Number(((m.p1.points / m.p1.darts) * 3).toFixed(2)) : 0;
+      userStats.matchesPlayed++;
+      if (p1Won) userStats.matchesWon++;
+      userStats.history.unshift({
+        date: new Date().toLocaleDateString('hu-HU'),
+        mode: m.mode === 'bot' ? `Bot (${m.botAvg})` : m.mode === 'local1v1' ? `1v1: ${m.p2.name}` : m.mode === 'online' ? 'Online 1v1' : `${m.startScore}`,
+        result: m.format === 'sets' ? `${m.p1.sets}-${m.p2.sets} szett` : `${m.p1.legs} - ${m.p2.legs}`,
+        won: p1Won,
+        avg
+      });
+      await saveUserStats();
+      speakCaller(p1Won ? 'Gratulálok, megnyerted a meccset!' : 'Vége a meccsnek!', { rate: 1.0, pitch: 1.05 });
+      openModal(
+        p1Won ? 'Győzelem! 🏆' : 'Meccs vége',
+        `Eredmény: ${m.p1.legs} - ${m.p2.legs} • Saját átlag: ${avg}`,
+        [{ label: 'Főmenü', class: 'w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm', onClick: () => { closeModal(); currentMatch = null; navigate('dashboard'); } }]
+      );
     }
 
     window.undoLastThrow = () => {
@@ -2204,6 +2291,64 @@
       }
     };
 
+    window.setInputMode = (mode) => {
+      inputMode = mode;
+      const isDart = mode === 'dart';
+      document.getElementById('dart-input-panel')?.classList.toggle('hidden', !isDart);
+      document.getElementById('total-input-panel')?.classList.toggle('hidden', isDart);
+      const dBtn = document.getElementById('mode-dart-btn');
+      const tBtn = document.getElementById('mode-total-btn');
+      if (dBtn) dBtn.className = `flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400 hover:text-white'}`;
+      if (tBtn) tBtn.className = `flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${!isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400 hover:text-white'}`;
+      if (isDart) renderDartInputUI();
+    };
+
+    window.setDartMultiplier = (mult) => {
+      dartMultiplier = mult;
+      [1, 2, 3].forEach(m => {
+        const btn = document.getElementById(`mult-btn-${m}`);
+        if (!btn) return;
+        const active = m === mult;
+        btn.className = `btn-press py-2.5 rounded-xl font-extrabold text-xs border ${active ? 'border-dart-green bg-dart-green/20 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
+      });
+    };
+
+    window.addDartHit = (sector) => {
+      if (!canUserInputNow() || currentDarts.length >= 3) return;
+      const mult = dartMultiplier;
+      const prefix = mult === 3 ? 'T' : mult === 2 ? 'D' : '';
+      const label = `${prefix}${sector}`;
+      const value = sector * mult;
+      currentDarts.push({ label, value, mult });
+      if (mult === 3 && currentMatch.turn === 'p1') visitFlags.hadTriple = true;
+      dartMultiplier = 1;
+      window.setDartMultiplier(1);
+      renderDartInputUI();
+      if (currentDarts.length === 3) {
+        setTimeout(() => {
+          if (currentDarts.length === 3 && canUserInputNow()) {
+            window.submitDartVisit();
+          }
+        }, 450);
+      }
+    };
+
+    window.addSpecialDart = (label, value, mult) => {
+      if (!canUserInputNow() || currentDarts.length >= 3) return;
+      currentDarts.push({ label, value, mult });
+      if (value === 0 && currentMatch.turn === 'p1') visitFlags.misses++;
+      dartMultiplier = 1;
+      window.setDartMultiplier(1);
+      renderDartInputUI();
+      if (currentDarts.length === 3) {
+        setTimeout(() => {
+          if (currentDarts.length === 3 && canUserInputNow()) {
+            window.submitDartVisit();
+          }
+        }, 450);
+      }
+    };
+
     window.addSpecialDart = (label, value, mult) => {
       if (!currentMatch || currentMatch.turn !== 'p1' || currentDarts.length >= 3) return;
       currentDarts.push({ label, value, mult });
@@ -2218,15 +2363,6 @@
           }
         }, 450);
       }
-    };
-
-    window.addSpecialDart = (label, value, mult) => {
-      if (!currentMatch || currentMatch.turn !== 'p1' || currentDarts.length >= 3) return;
-      currentDarts.push({ label, value, mult });
-      if (value === 0) visitFlags.misses++;
-      dartMultiplier = 1;
-      window.setDartMultiplier(1);
-      renderDartInputUI();
     };
 
     window.removeLastDart = () => {
@@ -2291,7 +2427,7 @@
     }
 
     window.submitDartVisit = () => {
-      if (!currentMatch || currentMatch.turn !== 'p1') return;
+      if (!canUserInputNow()) return;
       if (currentDarts.length === 0) {
         toast('Adj meg legalább 1 nyilat!', 'info');
         return;
@@ -2299,11 +2435,12 @@
       const total = currentDarts.reduce((acc, d) => acc + d.value, 0);
       const dartsUsed = currentDarts.length;
       const lastDart = currentDarts[currentDarts.length - 1];
-      const rem = currentMatch.p1.score - total;
+      const active = currentMatch.turn === 'p2' ? currentMatch.p2 : currentMatch.p1;
+      const rem = active.score - total;
 
       // Automatikus bust ellenőrzés
       if (rem < 0 || rem === 1) {
-        userStats.busts++;
+        if (currentMatch.turn === 'p1') userStats.busts++;
         toast('BUST! Túldobás rögzítve.', 'error');
         currentDarts = [];
         renderDartInputUI();
@@ -2313,7 +2450,7 @@
 
       // Automatikus kiszálló (már tudjuk hány nyílból és mivel szálltál ki)
       if (rem === 0) {
-        if (lastDart.mult === 2) {
+        if (lastDart.mult === 2 && currentMatch.turn === 'p1') {
           userStats.favoriteCheckouts[lastDart.label] = (userStats.favoriteCheckouts[lastDart.label] || 0) + 1;
         }
         currentDarts = [];
