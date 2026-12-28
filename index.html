@@ -442,12 +442,35 @@
 
           <!-- Nyert legig -->
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Meccs hossza (First to)</label>
-            <div class="grid grid-cols-4 gap-2.5">
-              <button onclick="selectLegs(1)" data-legs="1" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">1</button>
-              <button onclick="selectLegs(3)" data-legs="3" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-dart-green bg-dart-green/15 text-dart-green">3</button>
-              <button onclick="selectLegs(5)" data-legs="5" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">5</button>
-              <button onclick="selectLegs(6)" data-legs="6" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">6</button>
+            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Formátum</label>
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+              <button onclick="selectFormat('legs')" id="fmt-legs-btn" class="btn-press py-2.5 rounded-xl font-bold text-xs border border-dart-green bg-dart-green/15 text-dart-green">Csak Legek (First to)</button>
+              <button onclick="selectFormat('sets')" id="fmt-sets-btn" class="btn-press py-2.5 rounded-xl font-bold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">Szett alapú (Best of Set)</button>
+            </div>
+
+            <div id="setup-legs-group">
+              <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Meccs hossza (First to leg)</label>
+              <div class="grid grid-cols-4 gap-2.5">
+                <button onclick="selectLegs(1)" data-legs="1" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">1</button>
+                <button onclick="selectLegs(3)" data-legs="3" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-dart-green bg-dart-green/15 text-dart-green">3</button>
+                <button onclick="selectLegs(5)" data-legs="5" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">5</button>
+                <button onclick="selectLegs(6)" data-legs="6" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">6</button>
+              </div>
+            </div>
+
+            <div id="setup-sets-group" class="hidden space-y-3">
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Szettek száma (Best of)</label>
+                <div class="grid grid-cols-3 gap-2.5">
+                  <button onclick="selectBestOfSets(3)" data-sets="3" class="setup-sets-btn btn-press py-2.5 rounded-xl font-bold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">Best of 3</button>
+                  <button onclick="selectBestOfSets(5)" data-sets="5" class="setup-sets-btn btn-press py-2.5 rounded-xl font-bold text-xs border border-dart-green bg-dart-green/15 text-dart-green">Best of 5</button>
+                  <button onclick="selectBestOfSets(7)" data-sets="7" class="setup-sets-btn btn-press py-2.5 rounded-xl font-bold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">Best of 7</button>
+                </div>
+              </div>
+              <label class="flex items-center gap-2.5 bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 cursor-pointer">
+                <input type="checkbox" id="two-clear-legs-chk" checked class="w-4 h-4 accent-emerald-500 rounded" />
+                <span class="text-xs font-semibold text-zinc-200">Döntő szettben 2 leg különbséggel kell nyerni (pl. 2-2 után)</span>
+              </label>
             </div>
           </div>
 
@@ -525,6 +548,7 @@
           <div id="p1-card" class="bg-dart-card border-2 border-dart-green rounded-2xl p-3.5 text-center transition">
             <div class="flex items-center justify-center gap-1.5 mb-1">
               <span id="p1-name" class="text-xs font-bold text-zinc-300 truncate">Te</span>
+              <span id="p1-sets" class="hidden text-[10px] font-black bg-amber-500/20 text-dart-gold px-1.5 py-0.5 rounded tabular-nums">0</span>
               <span id="p1-legs" class="text-[10px] font-black bg-zinc-800 text-dart-green px-1.5 py-0.5 rounded tabular-nums">0</span>
             </div>
             <div id="p1-score" class="text-5xl font-black text-white tabular-nums leading-none my-1">501</div>
@@ -538,6 +562,7 @@
           <div id="p2-card" class="bg-dart-card border border-dart-border rounded-2xl p-3.5 text-center transition">
             <div class="flex items-center justify-center gap-1.5 mb-1">
               <span id="p2-name" class="text-xs font-bold text-zinc-400 truncate">Bot</span>
+              <span id="p2-sets" class="hidden text-[10px] font-black bg-amber-500/20 text-dart-gold px-1.5 py-0.5 rounded tabular-nums">0</span>
               <span id="p2-legs" class="text-[10px] font-black bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded tabular-nums">0</span>
             </div>
             <div id="p2-score" class="text-5xl font-black text-zinc-300 tabular-nums leading-none my-1">501</div>
@@ -973,7 +998,7 @@
     let coChartInstance = null;
 
     let authMode = 'login';
-    let setupConfig = { mode: 'classic', startScore: 501, legsToWin: 3, botAvg: 75 };
+    let setupConfig = { mode: 'classic', startScore: 501, legsToWin: 3, botAvg: 75, format: 'legs', setsToWin: 3, bestOfSets: 5, legsPerSet: 3, twoClearDeciding: true };
     let currentMatch = null;
     let inputBuffer = '';
     let inputMode = 'dart'; // 'dart' vagy 'total'
@@ -1434,11 +1459,51 @@
       }
 
       if (isCheckout) {
-        if (m.legsToWin && p1.legs >= m.legsToWin) {
-          await finishMatch(true);
+        if (m.mode === '121') {
+          m.target121 = (m.target121 || 121) + 1;
+          m.p1.legs++;
+          userStats.legsPlayed++;
+          userStats.legsWon++;
+          if (score > userStats.highCheckout) userStats.highCheckout = score;
+          toast(`Kiszálltál! Következő cél: ${m.target121}`, 'success');
+          speakCaller(`Szép kiszálló! Következő cél ${m.target121}`, { rate: 1.0, pitch: 1.05 });
+          resetLeg(m.target121);
+          await saveUserStats();
+          renderMatchUI();
           return;
         }
-        resetLeg(m.startScore);
+
+        p1.legs++;
+        userStats.legsPlayed++;
+        userStats.legsWon++;
+        if (score > userStats.highCheckout) userStats.highCheckout = score;
+        if (!userStats.bestLegDarts || p1.legDarts < userStats.bestLegDarts) userStats.bestLegDarts = p1.legDarts;
+
+        if (m.format === 'sets') {
+          const isDecidingSet = (p1.sets === m.setsToWin - 1 && m.p2.sets === m.setsToWin - 1);
+          const wonSet = p1.legs >= m.legsPerSet && (!isDecidingSet || !m.twoClearDeciding || (p1.legs - m.p2.legs >= 2));
+          if (wonSet) {
+            p1.sets++;
+            p1.legs = 0;
+            m.p2.legs = 0;
+            toast(`Szettet nyertél! (${p1.sets} - ${m.p2.sets})`, 'success');
+            if (p1.sets >= m.setsToWin) {
+              await finishMatch(true);
+              return;
+            }
+          }
+          resetLeg(m.startScore);
+        } else {
+          if (m.legsToWin && p1.legs >= m.legsToWin) {
+            await finishMatch(true);
+            return;
+          }
+          resetLeg(m.startScore);
+        }
+      } else if (m.mode === '121' && p1.legDarts >= 9) {
+        toast(`9 nyílból nem sikerült! Vissza 121-re.`, 'error');
+        m.target121 = 121;
+        resetLeg(121);
       }
 
       if (m.mode === 'online' && onlineRoomCode) {
@@ -1508,11 +1573,26 @@
         userStats.legsPlayed++;
         toast(`A Bot kiszállt (${throwScore})!`, 'error');
         speakCaller(`A bot kiszállt ${throwScore} ponttal.`);
-        if (m.p2.legs >= m.legsToWin) {
-          finishMatch(false);
-          return;
+        if (m.format === 'sets') {
+          const isDecidingSet = (m.p1.sets === m.setsToWin - 1 && m.p2.sets === m.setsToWin - 1);
+          const botWonSet = m.p2.legs >= m.legsPerSet && (!isDecidingSet || !m.twoClearDeciding || (m.p2.legs - m.p1.legs >= 2));
+          if (botWonSet) {
+            m.p2.sets++;
+            m.p1.legs = 0;
+            m.p2.legs = 0;
+            if (m.p2.sets >= m.setsToWin) {
+              finishMatch(false);
+              return;
+            }
+          }
+          resetLeg(m.startScore);
+        } else {
+          if (m.p2.legs >= m.legsToWin) {
+            finishMatch(false);
+            return;
+          }
+          resetLeg(m.startScore);
         }
-        resetLeg(m.startScore);
       } else {
         speakCaller(`Bot: ${throwScore}`);
         m.turn = 'p1';
@@ -1531,7 +1611,7 @@
       userStats.history.unshift({
         date: new Date().toLocaleDateString('hu-HU'),
         mode: m.mode === 'bot' ? `Bot (${m.botAvg})` : m.mode === 'online' ? 'Online 1v1' : `${m.startScore}`,
-        result: `${m.p1.legs} - ${m.p2.legs}`,
+        result: m.format === 'sets' ? `${m.p1.sets} - ${m.p2.sets} (Set)` : `${m.p1.legs} - ${m.p2.legs}`,
         won, avg
       });
       if (userStats.history.length > 30) userStats.history.pop();
@@ -1539,7 +1619,7 @@
 
       openModal(
         won ? 'GYŐZELEM! 🏆' : 'Meccs vége',
-        `Eredmény: ${m.p1.legs} - ${m.p2.legs} • Átlagod: ${avg.toFixed(2)}`,
+        `Eredmény: ${m.format === 'sets' ? `${m.p1.sets} - ${m.p2.sets} szett` : `${m.p1.legs} - ${m.p2.legs} leg`} • Átlagod: ${avg.toFixed(2)}`,
         [{ label: 'Főmenü', class: 'w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm', onClick: () => { closeModal(); navigate('dashboard'); } }]
       );
     }
@@ -1895,7 +1975,7 @@
     }
 
     window.openBotSetup = () => {
-      setupConfig = { mode: 'bot', startScore: 501, legsToWin: 3, botAvg: 75 };
+      setupConfig = { ...setupConfig, mode: 'bot', startScore: 501, legsToWin: 3, botAvg: 75 };
       document.getElementById('setup-title').textContent = 'Bot elleni meccs';
       document.getElementById('setup-score-group').classList.add('hidden');
       document.getElementById('setup-bot-group').classList.remove('hidden');
@@ -1904,7 +1984,7 @@
     };
 
     window.openClassicSetup = () => {
-      setupConfig = { mode: 'classic', startScore: 501, legsToWin: 3, botAvg: 75 };
+      setupConfig = { ...setupConfig, mode: 'classic', startScore: 501, legsToWin: 3, botAvg: 75 };
       document.getElementById('setup-title').textContent = '501 / 301 Klasszikus';
       document.getElementById('setup-score-group').classList.remove('hidden');
       document.getElementById('setup-bot-group').classList.add('hidden');
@@ -1912,11 +1992,21 @@
       navigate('setup');
     };
 
-    window.selectStartScore = (s) => {
-      setupConfig.startScore = s;
-      document.querySelectorAll('.setup-score-btn').forEach(b => {
-        const active = Number(b.dataset.score) === s;
-        b.className = `setup-score-btn btn-press py-3 rounded-xl font-black text-lg border ${active ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
+    window.selectFormat = (fmt) => {
+      setupConfig.format = fmt;
+      const isSets = fmt === 'sets';
+      document.getElementById('setup-legs-group').classList.toggle('hidden', isSets);
+      document.getElementById('setup-sets-group').classList.toggle('hidden', !isSets);
+      document.getElementById('fmt-legs-btn').className = `btn-press py-2.5 rounded-xl font-bold text-xs border ${!isSets ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
+      document.getElementById('fmt-sets-btn').className = `btn-press py-2.5 rounded-xl font-bold text-xs border ${isSets ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
+    };
+
+    window.selectBestOfSets = (bestOf) => {
+      setupConfig.bestOfSets = bestOf;
+      setupConfig.setsToWin = Math.ceil(bestOf / 2);
+      document.querySelectorAll('.setup-sets-btn').forEach(b => {
+        const active = Number(b.dataset.sets) === bestOf;
+        b.className = `setup-sets-btn btn-press py-2.5 rounded-xl font-bold text-xs border ${active ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
       });
     };
 
@@ -1939,25 +2029,32 @@
     };
 
     window.launchConfiguredMatch = () => {
+      const twoClear = document.getElementById('two-clear-legs-chk')?.checked ?? true;
       startMatch({
         mode: setupConfig.mode,
         startScore: setupConfig.startScore,
         legsToWin: setupConfig.legsToWin,
+        format: setupConfig.format || 'legs',
+        setsToWin: setupConfig.setsToWin || 3,
+        bestOfSets: setupConfig.bestOfSets || 5,
+        legsPerSet: setupConfig.legsPerSet || 3,
+        twoClearDeciding: twoClear,
         botAvg: setupConfig.botAvg,
         opponentName: setupConfig.mode === 'bot' ? `Bot (${setupConfig.botAvg})` : 'Gyakorlás'
       });
     };
 
     window.start121Game = () => {
-      startMatch({ mode: '121', startScore: 121, legsToWin: 99, target121: 121, opponentName: '9 nyilas cél' });
+      startMatch({ mode: '121', startScore: 121, legsToWin: 99, target121: 121, format: 'legs', opponentName: '9 nyilas cél' });
     };
 
     function startMatch(cfg) {
       currentMatch = {
         ...cfg,
+        format: cfg.format || 'legs',
         turn: 'p1',
-        p1: { name: currentUser?.name || 'Te', score: cfg.startScore, legs: 0, points: 0, darts: 0, legDarts: 0, throws: [] },
-        p2: { name: cfg.opponentName || 'Bot', score: cfg.startScore, legs: 0, points: 0, darts: 0, lastThrow: '-' }
+        p1: { name: currentUser?.name || 'Te', score: cfg.startScore, legs: 0, sets: 0, points: 0, darts: 0, legDarts: 0, throws: [] },
+        p2: { name: cfg.opponentName || 'Bot', score: cfg.startScore, legs: 0, sets: 0, points: 0, darts: 0, lastThrow: '-' }
       };
       inputBuffer = '';
       currentDarts = [];
@@ -1979,110 +2076,76 @@
       }
     }
 
-    window.appendDigit = (d) => {
-      if (inputBuffer.length >= 3) return;
-      inputBuffer += d;
-      document.getElementById('score-input-display').textContent = inputBuffer;
-    };
+    function renderMatchUI() {
+      if (!currentMatch) return;
+      const m = currentMatch;
+      const p1 = m.p1;
+      const p2 = m.p2;
 
-    window.clearInput = () => {
-      inputBuffer = '';
-      currentDarts = [];
-      dartMultiplier = 1;
-      document.getElementById('score-input-display').textContent = '0';
-      renderDartInputUI();
-    };
-
-    window.setInputMode = (mode) => {
-      inputMode = mode;
-      const isDart = mode === 'dart';
-      document.getElementById('dart-input-panel').classList.toggle('hidden', !isDart);
-      document.getElementById('total-input-panel').classList.toggle('hidden', isDart);
-      document.getElementById('mode-dart-btn').className = `flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400 hover:text-white'}`;
-      document.getElementById('mode-total-btn').className = `flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${!isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400 hover:text-white'}`;
-      renderDartInputUI();
-    };
-
-    window.setDartMultiplier = (m) => {
-      dartMultiplier = m;
-      [1, 2, 3].forEach(n => {
-        const b = document.getElementById(`mult-btn-${n}`);
-        if (!b) return;
-        const active = n === m;
-        const color = n === 3 ? 'border-dart-red bg-dart-red/20 text-dart-red'
-          : n === 2 ? 'border-dart-gold bg-dart-gold/20 text-dart-gold'
-          : 'border-dart-green bg-dart-green/20 text-dart-green';
-        b.className = `btn-press py-2.5 rounded-xl font-extrabold text-xs border ${active ? color : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
-      });
-    };
-
-    window.addDartHit = (sector) => {
-      if (!currentMatch || currentMatch.turn !== 'p1') return;
-      if (currentDarts.length >= 3) return;
-      const prefix = dartMultiplier === 3 ? 'T' : dartMultiplier === 2 ? 'D' : '';
-      const label = `${prefix}${sector}`;
-      const value = sector * dartMultiplier;
-      currentDarts.push({ label, value, mult: dartMultiplier });
-      if (dartMultiplier === 3) {
-        visitFlags.hadTriple = true;
-        renderVisitFlags();
-      }
-      setDartMultiplier(1);
-      renderDartInputUI();
-    };
-
-    window.addSpecialDart = (label, value, mult) => {
-      if (!currentMatch || currentMatch.turn !== 'p1') return;
-      if (currentDarts.length >= 3) return;
-      currentDarts.push({ label, value, mult });
-      setDartMultiplier(1);
-      renderDartInputUI();
-    };
-
-    window.removeLastDart = () => {
-      if (currentDarts.length === 0) return;
-      currentDarts.pop();
-      visitFlags.hadTriple = currentDarts.some(d => d.mult === 3);
-      renderVisitFlags();
-      renderDartInputUI();
-    };
-
-    function renderDartInputUI() {
-      let sum = 0;
-      for (let i = 0; i < 3; i++) {
-        const slot = document.getElementById(`dart-slot-${i}`);
-        if (!slot) continue;
-        const d = currentDarts[i];
-        if (d) {
-          sum += d.value;
-          const valColor = d.mult === 3 ? 'text-dart-red' : d.mult === 2 ? 'text-dart-gold' : d.value === 0 ? 'text-zinc-500' : 'text-white';
-          slot.innerHTML = `<div class="text-[10px] text-zinc-400 font-bold">${i + 1}. NYÍL</div><div class="text-lg font-black ${valColor} tabular-nums">${d.label}</div>`;
-          slot.classList.add('border-emerald-500/40');
-          slot.classList.remove('border-zinc-700');
+      const modeEl = document.getElementById('match-mode-label');
+      const metaEl = document.getElementById('match-meta-label');
+      if (modeEl) modeEl.textContent = m.mode === '121' ? '121 Kiszálló' : m.mode === 'online' ? 'Online 1v1' : m.mode === 'bot' ? `Bot (${m.botAvg})` : `${m.startScore}`;
+      if (metaEl) {
+        if (m.mode === '121') {
+          metaEl.textContent = `Cél: ${m.target121 || 121} • Nyíl: ${p1.legDarts}/9`;
+        } else if (m.format === 'sets') {
+          metaEl.textContent = `Best of ${m.bestOfSets} Set (${m.legsPerSet} leg/szett${m.twoClearDeciding ? ' • +2 döntő' : ''})`;
         } else {
-          slot.innerHTML = `<div class="text-[10px] text-zinc-500 font-bold">${i + 1}. NYÍL</div><div class="text-lg font-black text-zinc-600 tabular-nums">-</div>`;
-          slot.classList.remove('border-emerald-500/40');
-          slot.classList.add('border-zinc-700');
+          metaEl.textContent = `First to ${m.legsToWin} leg`;
         }
       }
-      if (inputMode === 'dart') {
-        document.getElementById('score-input-display').textContent = sum;
-        if (currentMatch && currentMatch.turn === 'p1') {
-          const liveRem = currentMatch.p1.score - sum;
-          const p1ScoreEl = document.getElementById('p1-score');
-          if (p1ScoreEl) {
-            p1ScoreEl.textContent = (liveRem < 0 || liveRem === 1) ? 'BUST' : liveRem;
-          }
-          const hintBar = document.getElementById('checkout-hint-bar');
-          const hintText = document.getElementById('checkout-hint-text');
-          if (hintBar && hintText) {
-            if (liveRem >= 2 && CHECKOUTS[liveRem]) {
-              hintBar.classList.remove('hidden');
-              hintText.textContent = CHECKOUTS[liveRem];
-            } else {
-              hintBar.classList.add('hidden');
-            }
-          }
+
+      const p1SetsEl = document.getElementById('p1-sets');
+      const p2SetsEl = document.getElementById('p2-sets');
+      if (p1SetsEl && p2SetsEl) {
+        const showSets = m.format === 'sets';
+        p1SetsEl.classList.toggle('hidden', !showSets);
+        p2SetsEl.classList.toggle('hidden', !showSets);
+        p1SetsEl.textContent = `S:${p1.sets || 0}`;
+        p2SetsEl.textContent = `S:${p2.sets || 0}`;
+      }
+
+      document.getElementById('p1-name').textContent = p1.name;
+      document.getElementById('p1-legs').textContent = p1.legs;
+      document.getElementById('p1-score').textContent = p1.score;
+      const p1Avg = p1.darts > 0 ? ((p1.points / p1.darts) * 3).toFixed(1) : '0.0';
+      document.getElementById('p1-avg').textContent = p1Avg;
+      const p1F9 = userStats.f9Darts > 0 ? ((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1) : '0.0';
+      document.getElementById('p1-f9').textContent = p1F9;
+
+      document.getElementById('p2-name').textContent = p2.name;
+      document.getElementById('p2-legs').textContent = p2.legs;
+      document.getElementById('p2-score').textContent = p2.score;
+      const p2Avg = p2.darts > 0 ? ((p2.points / p2.darts) * 3).toFixed(1) : '0.0';
+      document.getElementById('p2-avg').textContent = p2Avg;
+      document.getElementById('p2-last').textContent = p2.lastThrow ?? '-';
+
+      const badge = document.getElementById('match-turn-badge');
+      const isP1Turn = m.turn === 'p1';
+      if (badge) {
+        badge.textContent = isP1Turn ? 'Te dobsz' : `${p2.name} dob`;
+        badge.className = `px-3 py-1 rounded-full text-xs font-bold border ${isP1Turn ? 'bg-dart-green/20 text-dart-green border-dart-green/30' : 'bg-amber-500/20 text-dart-gold border-amber-500/30'}`;
+      }
+      document.getElementById('p1-card').className = `bg-dart-card rounded-2xl p-3.5 text-center transition ${isP1Turn ? 'border-2 border-dart-green' : 'border border-dart-border'}`;
+      document.getElementById('p2-card').className = `bg-dart-card rounded-2xl p-3.5 text-center transition ${!isP1Turn ? 'border-2 border-dart-gold' : 'border border-dart-border'}`;
+
+      const hintBar = document.getElementById('checkout-hint-bar');
+      const hintText = document.getElementById('checkout-hint-text');
+      if (hintBar && hintText) {
+        if (p1.score >= 2 && CHECKOUTS[p1.score]) {
+          hintBar.classList.remove('hidden');
+          hintText.textContent = CHECKOUTS[p1.score];
+        } else {
+          hintBar.classList.add('hidden');
+        }
+      }
+
+      const logEl = document.getElementById('throw-history-log');
+      if (logEl) {
+        if (p1.throws.length === 0) {
+          logEl.innerHTML = '<span class="text-zinc-600">Még nincs dobás ebben a legben.</span>';
+        } else {
+          logEl.innerHTML = p1.throws.slice(-8).reverse().map(t => `<span class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold shrink-0">${t}</span>`).join('');
         }
       }
     }
