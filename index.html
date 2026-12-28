@@ -472,9 +472,51 @@
               <div id="match-meta-label" class="text-[11px] text-zinc-400">First to 3</div>
             </div>
           </div>
-          <div id="match-turn-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-dart-green/20 text-dart-green border border-dart-green/30">
-            Te dobsz
+          <div class="flex items-center gap-1.5">
+            <button id="caller-toggle-btn" onclick="toggleCaller()" title="Bemondó ki/be" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-emerald-500/40 flex items-center justify-center text-dart-green">
+              <i class="fa-solid fa-volume-high text-xs"></i>
+            </button>
+            <button id="cam-toggle-btn" onclick="toggleCameraPanel()" title="Kamera figyelő" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+              <i class="fa-solid fa-video text-xs"></i>
+            </button>
+            <div id="match-turn-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-dart-green/20 text-dart-green border border-dart-green/30">
+              Te dobsz
+            </div>
           </div>
+        </div>
+
+        <!-- Kamera & Dual-Phone Panel -->
+        <div id="camera-panel" class="hidden bg-dart-card border border-emerald-500/30 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-dart-red animate-pulse"></span>
+              <span class="text-xs font-bold text-white">Kamera figyelő (Tábla nézet)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="switchCameraFacing()" class="btn-press px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-[10px] font-bold text-zinc-200">
+                <i class="fa-solid fa-camera-rotate mr-1"></i>Váltás
+              </button>
+              <button onclick="toggleMotionDetect()" id="motion-detect-btn" class="btn-press px-2.5 py-1 rounded-lg bg-dart-green/20 border border-dart-green/40 text-[10px] font-bold text-dart-green">
+                Mozgás: BE
+              </button>
+            </div>
+          </div>
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-zinc-800">
+            <video id="dart-cam-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            <canvas id="dart-cam-canvas" class="hidden"></canvas>
+            <!-- Tábla célkereszt segédvonal -->
+            <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div class="w-36 h-36 sm:w-44 sm:h-44 rounded-full border-2 border-dashed border-dart-green/60 flex items-center justify-center">
+                <div class="w-4 h-4 rounded-full border border-dart-gold/80"></div>
+              </div>
+            </div>
+            <div id="cam-status-badge" class="absolute bottom-2 left-2 bg-black/75 backdrop-blur px-2.5 py-1 rounded-lg text-[10px] font-bold text-zinc-200 border border-zinc-700">
+              Irányítsd a kamerát a táblára!
+            </div>
+          </div>
+          <p class="text-[11px] text-zinc-400">
+            <strong class="text-dart-gold">Tipp (2 telefon):</strong> Nyisd meg az Online 1v1 szobát mindkét telefonon. Az egyik nézi a táblát, a másikon egy érintéssel beírhatod vagy javíthatod a pontot!
+          </p>
         </div>
 
         <!-- Eredményjelző (Scoreboard) -->
@@ -942,6 +984,147 @@
     let roomUnsubscribe = null;
     let clockState = { targetIdx: 0, darts: 0, hits: 0 };
     let avgChartInstance = null;
+    let callerEnabled = true;
+    let camStream = null;
+    let camFacing = 'environment';
+    let motionDetectEnabled = true;
+    let motionInterval = null;
+    let prevFrameData = null;
+
+    // --- BEMONDÓ (CALLER - WEB SPEECH API) ---
+    function speakCaller(text, opts = {}) {
+      if (!callerEnabled || !('speechSynthesis' in window)) return;
+      try {
+        if (!opts.queue) window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'hu-HU';
+        utter.rate = opts.rate ?? 1.05;
+        utter.pitch = opts.pitch ?? 1.0;
+        utter.volume = opts.volume ?? 1.0;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        console.warn('Bemondó hiba:', e);
+      }
+    }
+
+    function announceRemaining(rem, queue = true) {
+      if (rem >= 2 && rem <= 170 && CHECKOUTS[rem]) {
+        speakCaller(`Maradék ${rem}`, { queue, rate: 1.0, pitch: 1.05 });
+      } else if (rem > 170) {
+        speakCaller(`Maradék ${rem}`, { queue, rate: 1.0, pitch: 1.0 });
+      }
+    }
+
+    window.toggleCaller = () => {
+      callerEnabled = !callerEnabled;
+      const btn = document.getElementById('caller-toggle-btn');
+      if (btn) {
+        btn.className = `btn-press w-9 h-9 rounded-xl bg-dart-card border flex items-center justify-center ${callerEnabled ? 'border-emerald-500/40 text-dart-green' : 'border-dart-border text-zinc-500'}`;
+        btn.innerHTML = callerEnabled ? '<i class="fa-solid fa-volume-high text-xs"></i>' : '<i class="fa-solid fa-volume-xmark text-xs"></i>';
+      }
+      if (!callerEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      toast(callerEnabled ? 'Bemondó bekapcsolva' : 'Bemondó némítva', 'info');
+    };
+
+    // --- KAMERA & MOZGÁSÉRZÉKELÉS ---
+    window.toggleCameraPanel = async () => {
+      const panel = document.getElementById('camera-panel');
+      const btn = document.getElementById('cam-toggle-btn');
+      if (!panel) return;
+      const opening = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !opening);
+      if (btn) {
+        btn.className = `btn-press w-9 h-9 rounded-xl bg-dart-card border flex items-center justify-center ${opening ? 'border-emerald-500/40 text-dart-green' : 'border-dart-border text-zinc-300'}`;
+      }
+      if (opening) {
+        await startCamera();
+      } else {
+        stopCamera();
+      }
+    };
+
+    async function startCamera() {
+      stopCamera();
+      const video = document.getElementById('dart-cam-video');
+      const badge = document.getElementById('cam-status-badge');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast('A böngésző nem támogatja a kamerát.', 'error');
+        return;
+      }
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: camFacing, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        video.srcObject = camStream;
+        if (badge) badge.textContent = 'Kamera aktív – mozgásfigyelés fut';
+        startMotionLoop();
+      } catch (err) {
+        toast('Kamera hozzáférés megtagadva vagy nem elérhető.', 'error');
+        if (badge) badge.textContent = 'Kamera nem elérhető';
+      }
+    }
+
+    function stopCamera() {
+      if (motionInterval) { clearInterval(motionInterval); motionInterval = null; }
+      prevFrameData = null;
+      if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+      }
+    }
+
+    window.switchCameraFacing = async () => {
+      camFacing = camFacing === 'environment' ? 'user' : 'environment';
+      if (!document.getElementById('camera-panel').classList.contains('hidden')) {
+        await startCamera();
+      }
+    };
+
+    window.toggleMotionDetect = () => {
+      motionDetectEnabled = !motionDetectEnabled;
+      const btn = document.getElementById('motion-detect-btn');
+      if (btn) {
+        btn.textContent = motionDetectEnabled ? 'Mozgás: BE' : 'Mozgás: KI';
+        btn.className = `btn-press px-2.5 py-1 rounded-lg border text-[10px] font-bold ${motionDetectEnabled ? 'bg-dart-green/20 border-dart-green/40 text-dart-green' : 'bg-zinc-800 border-zinc-700 text-zinc-400'}`;
+      }
+    };
+
+    function startMotionLoop() {
+      if (motionInterval) clearInterval(motionInterval);
+      const video = document.getElementById('dart-cam-video');
+      const canvas = document.getElementById('dart-cam-canvas');
+      const badge = document.getElementById('cam-status-badge');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      canvas.width = 64;
+      canvas.height = 48;
+
+      motionInterval = setInterval(() => {
+        if (!motionDetectEnabled || !video || video.readyState < 2) return;
+        ctx.drawImage(video, 0, 0, 64, 48);
+        const frame = ctx.getImageData(0, 0, 64, 48).data;
+        if (prevFrameData) {
+          let diff = 0;
+          for (let i = 0; i < frame.length; i += 16) {
+            diff += Math.abs(frame[i] - prevFrameData[i]) + Math.abs(frame[i + 1] - prevFrameData[i + 1]) + Math.abs(frame[i + 2] - prevFrameData[i + 2]);
+          }
+          const avgDiff = diff / (frame.length / 16);
+          if (avgDiff > 38) {
+            if (badge) {
+              badge.textContent = 'Nyíl érzékelve! Írd be vagy javítsd a pontot.';
+              badge.className = 'absolute bottom-2 left-2 bg-emerald-950/90 px-2.5 py-1 rounded-lg text-[10px] font-bold text-dart-green border border-dart-green/60';
+            }
+            setTimeout(() => {
+              if (badge) {
+                badge.textContent = 'Kamera aktív – mozgásfigyelés fut';
+                badge.className = 'absolute bottom-2 left-2 bg-black/75 backdrop-blur px-2.5 py-1 rounded-lg text-[10px] font-bold text-zinc-200 border border-zinc-700';
+              }
+            }, 1400);
+          }
+        }
+        prevFrameData = frame;
+      }, 450);
+    }
 
     // --- FIREBASE INICIALIZÁLÁS ---
     async function initFirebase() {
@@ -1228,42 +1411,26 @@
         userStats.f9Points += score;
         userStats.f9Darts += dartsUsed;
       }
-      if (score === 180) { userStats.tons180++; toast('180! ÓRIÁSI DOBÁS! 🔥', 'success'); }
-      else if (score >= 140) userStats.tons140++;
-      else if (score >= 100) userStats.tons100++;
-      else if (score >= 60) userStats.scores60++;
-      else if (score >= 40) userStats.scores40++;
-      else userStats.scoresLow++;
 
-      if (isCheckout) {
-        userStats.legsPlayed++;
-        userStats.legsWon++;
-        userStats.coAttempts++;
-        userStats.coHits++;
-        if (score > userStats.highCheckout) userStats.highCheckout = score;
-        if (!userStats.bestLegDarts || p1.legDarts < userStats.bestLegDarts) {
-          userStats.bestLegDarts = p1.legDarts;
-        }
-        // Kedvenc kiszálló dupla azonosítása
-        const hint = CHECKOUTS[score];
-        const finalDouble = hint ? hint.split(' ').pop() : `D${Math.round(score / 2)}`;
-        userStats.favoriteCheckouts[finalDouble] = (userStats.favoriteCheckouts[finalDouble] || 0) + 1;
-        p1.legs++;
+      if (score === 180) {
+        userStats.tons180++;
+        toast('180! ÓRIÁSI DOBÁS! 🔥', 'success');
+        speakCaller('180', { rate: 0.95, pitch: 1.15 });
       }
-      resetVisitFlags();
+      else if (score >= 140) {
+        userStats.tons140++;
+        speakCaller(`${score}`, { rate: 0.95, pitch: 1.1 });
+      }
+      else if (score >= 100) {
+        userStats.tons100++;
+        speakCaller(`${score}`, { rate: 1.0, pitch: 1.05 });
+      }
+      else if (score >= 60) { userStats.scores60++; speakCaller(String(score)); }
+      else if (score >= 40) { userStats.scores40++; speakCaller(String(score)); }
+      else { userStats.scoresLow++; speakCaller(score === 0 ? 'Nulla' : String(score)); }
 
-      if (m.mode === '121') {
-        if (isCheckout) {
-          m.target121++;
-          toast(`Megvan! Következő cél: ${m.target121}`, 'success');
-          resetLeg(m.target121);
-        } else if (p1.legDarts >= 9) {
-          toast(`Sajnos nem lett meg a ${m.target121}. Újra!`, 'error');
-          resetLeg(m.target121);
-        }
-        await saveUserStats();
-        renderMatchUI();
-        return;
+      if (!isCheckout && m.mode === 'classic') {
+        announceRemaining(p1.score, true);
       }
 
       if (isCheckout) {
@@ -1340,13 +1507,16 @@
         m.p2.legs++;
         userStats.legsPlayed++;
         toast(`A Bot kiszállt (${throwScore})!`, 'error');
+        speakCaller(`A bot kiszállt ${throwScore} ponttal.`);
         if (m.p2.legs >= m.legsToWin) {
           finishMatch(false);
           return;
         }
         resetLeg(m.startScore);
       } else {
+        speakCaller(`Bot: ${throwScore}`);
         m.turn = 'p1';
+        announceRemaining(m.p1.score, true);
       }
       renderMatchUI();
     }
@@ -1354,6 +1524,8 @@
     async function finishMatch(won) {
       const m = currentMatch;
       const avg = m.p1.darts > 0 ? Number(((m.p1.points / m.p1.darts) * 3).toFixed(2)) : 0;
+      speakCaller(won ? 'Gratulálok, megnyerted a meccset!' : 'A meccs véget ért.');
+      stopCamera();
       userStats.matchesPlayed++;
       if (won) userStats.matchesWon++;
       userStats.history.unshift({
@@ -1378,7 +1550,7 @@
         'Biztosan vissza akarsz térni a főmenübe?',
         [
           { label: 'Maradok', class: 'flex-1 py-2.5 rounded-xl bg-zinc-800 text-white font-semibold text-sm', onClick: closeModal },
-          { label: 'Kilépés', class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm', onClick: () => { closeModal(); if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; } navigate('dashboard'); } }
+          { label: 'Kilépés', class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm', onClick: () => { closeModal(); stopCamera(); if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; } navigate('dashboard'); } }
         ]
       );
     };
