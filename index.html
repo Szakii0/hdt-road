@@ -1564,11 +1564,12 @@
       const code = String(Math.floor(1000 + Math.random() * 9000));
       const legsToWin = Number(document.getElementById('online-legs-select').value);
       const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
+      const myF9 = userStats.f9Darts > 0 ? Number(((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1)) : 0;
 
       await setDoc(roomRef, {
         code, status: 'waiting', legsToWin, startScore: 501,
-        hostUid: auth.currentUser.uid, hostName: currentUser.name, hostScore: 501, hostLegs: 0, hostLast: '-',
-        guestUid: null, guestName: null, guestScore: 501, guestLegs: 0, guestLast: '-',
+        hostUid: auth.currentUser.uid, hostName: currentUser.name, hostF9: myF9, hostScore: 501, hostLegs: 0, hostLast: '-',
+        guestUid: null, guestName: null, guestF9: 0, guestScore: 501, guestLegs: 0, guestLast: '-',
         turnUid: auth.currentUser.uid
       });
 
@@ -1581,7 +1582,7 @@
         const data = snap.data();
         if (data.status === 'playing' && (!currentMatch || currentMatch.roomCode !== code)) {
           document.getElementById('online-waiting-box').classList.add('hidden');
-          startMatch({ mode: 'online', startScore: 501, legsToWin: data.legsToWin, opponentName: data.guestName || 'Ellenfél', roomCode: code, isHost: true });
+          startMatch({ mode: 'online', startScore: 501, legsToWin: data.legsToWin, opponentName: data.guestName || 'Ellenfél', opponentF9: data.guestF9 || 0, roomCode: code, isHost: true });
         } else if (data.status === 'playing' && currentMatch?.roomCode === code) {
           syncOnlineState(data, true);
         }
@@ -1598,14 +1599,15 @@
       const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
       const snap = await getDoc(roomRef);
       if (!snap.exists()) { toast('Nem található ilyen szoba!', 'error'); return; }
+      const myF9 = userStats.f9Darts > 0 ? Number(((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1)) : 0;
 
       await updateDoc(roomRef, {
-        guestUid: auth.currentUser.uid, guestName: currentUser.name, status: 'playing'
+        guestUid: auth.currentUser.uid, guestName: currentUser.name, guestF9: myF9, status: 'playing'
       });
 
       onlineRoomCode = code;
       const data = snap.data();
-      startMatch({ mode: 'online', startScore: 501, legsToWin: data.legsToWin, opponentName: data.hostName || 'Ellenfél', roomCode: code, isHost: false });
+      startMatch({ mode: 'online', startScore: 501, legsToWin: data.legsToWin, opponentName: data.hostName || 'Ellenfél', opponentF9: data.hostF9 || 0, roomCode: code, isHost: false });
 
       roomUnsubscribe = onSnapshot(roomRef, (s) => {
         if (s.exists()) syncOnlineState(s.data(), false);
@@ -1964,38 +1966,16 @@
       renderMatchUI();
       renderDartInputUI();
       navigate('match');
-    }
 
-    function renderMatchUI() {
-      if (!currentMatch) return;
-      const m = currentMatch;
-      document.getElementById('match-mode-label').textContent = m.mode === '121' ? `121 Tréning (${m.target121})` : m.mode === 'bot' ? `501 vs Bot (${m.botAvg})` : m.mode === 'online' ? 'Online 1v1' : `${m.startScore}`;
-      document.getElementById('match-meta-label').textContent = m.mode === '121' ? `Maradék nyíl: ${Math.max(0, 9 - m.p1.legDarts)}` : `First to ${m.legsToWin}`;
-      document.getElementById('match-turn-badge').textContent = m.turn === 'p1' ? 'Te dobsz' : `${m.p2.name} dob...`;
-      document.getElementById('p1-name').textContent = m.p1.name;
-      document.getElementById('p1-score').textContent = m.p1.score;
-      document.getElementById('p1-legs').textContent = m.p1.legs;
-      document.getElementById('p1-avg').textContent = (m.p1.darts > 0 ? (m.p1.points / m.p1.darts) * 3 : 0).toFixed(1);
-      document.getElementById('p2-name').textContent = m.p2.name;
-      document.getElementById('p2-score').textContent = m.p2.score;
-      document.getElementById('p2-legs').textContent = m.p2.legs;
-      document.getElementById('p2-avg').textContent = (m.p2.darts > 0 ? (m.p2.points / m.p2.darts) * 3 : 0).toFixed(1);
-      document.getElementById('p2-last').textContent = m.p2.lastThrow;
-      document.getElementById('score-input-display').textContent = inputBuffer || '0';
-
-      const hintBar = document.getElementById('checkout-hint-bar');
-      if (CHECKOUTS[m.p1.score]) {
-        hintBar.classList.remove('hidden');
-        document.getElementById('checkout-hint-text').textContent = CHECKOUTS[m.p1.score];
+      // Meccs előtti bemondás
+      const p1Name = currentMatch.p1.name;
+      const p2Name = currentMatch.p2.name;
+      if (cfg.mode === 'online') {
+        const myF9 = userStats.f9Darts > 0 ? ((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1) : '0';
+        const oppF9 = cfg.opponentF9 ? Number(cfg.opponentF9).toFixed(1) : '0';
+        speakCaller(`${p1Name}, 9 nyilas átlag ${myF9}, kontra ${p2Name}, 9 nyilas átlag ${oppF9}`, { rate: 1.0, pitch: 1.05 });
       } else {
-        hintBar.classList.add('hidden');
-      }
-
-      const logEl = document.getElementById('throw-history-log');
-      if (m.p1.throws.length === 0) {
-        logEl.innerHTML = '<span class="text-zinc-600">Még nincs dobás ebben a legben.</span>';
-      } else {
-        logEl.innerHTML = m.p1.throws.map((t, i) => `<span class="px-2 py-1 rounded bg-zinc-800 text-zinc-200 font-bold">#${i + 1}: ${t}</span>`).join('');
+        speakCaller(`${p1Name} kontra ${p2Name}`, { rate: 1.0, pitch: 1.05 });
       }
     }
 
