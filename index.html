@@ -511,6 +511,310 @@
       </section>
 
       <!-- ==================================== -->
+      <!-- 4. MECCS BEÁLLÍTÁSOK (SETUP) NÉZET   -->
+      <!-- ==================================== -->
+      <section id="view-setup" class="view-section space-y-5">
+        <div class="flex items-center gap-3 mb-2">
+          <button onclick="navigate('dashboard')" class="btn-press w-10 h-10 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <div>
+            <h2 id="setup-title" class="text-xl font-extrabold text-white">Meccs beállítások</h2>
+            <p class="text-xs text-zinc-400">Állítsd be a szabályokat az indulás előtt</p>
+          </div>
+        </div>
+
+        <div class="bg-dart-card border border-dart-border rounded-3xl p-5 space-y-5">
+          <!-- Helyi 1v1 nevek -->
+          <div id="setup-local-names-group" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5">1. Játékos neve</label>
+              <input type="text" id="local-p1-name" placeholder="Játékos 1" class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-dart-green" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5">2. Játékos neve</label>
+              <input type="text" id="local-p2-name" placeholder="Játékos 2" class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-dart-gold" />
+            </div>
+          </div>
+
+          <!-- Kezdő pontszám -->
+          <div id="setup-score-group">
+            <label class="block text-xs font-semibold text-zinc-400 mb-2">Kezdő pontszám</label>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" onclick="selectStartScore(501)" data-score="501" class="setup-score-btn btn-press py-3 rounded-xl font-black text-lg border border-dart-green bg-dart-green/15 text-dart-green">501</button>
+              <button type="button" onclick="selectStartScore(301)" data-score="301" class="setup-score-btn btn-press py-3 rounded-xl font-black text-lg border border-zinc-700 bg-zinc-900 text-zinc-300">301</button>
+            </div>
+          </div>
+
+          <!-- Bot erősség -->
+          <div id="setup-bot-group" class="hidden space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-zinc-400">Bot átlaga</label>
+              <span id="bot-avg-display" class="text-2xl font-black text-dart-gold tabular-nums">75</span>
+            </div>
+            <input type="range" id="bot-avg-slider" min="40" max="95" step="5" value="75" oninput="updateBotSlider(this.value)" class="w-full" />
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" onclick="setBotPreset(50)" class="btn-press py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-300">50</button>
+              <button type="button" onclick="setBotPreset(65)" class="btn-press py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-300">65</button>
+              <button type="button" onclick="setBotPreset(75)" class="btn-press py-1.5 rounded-lg bg-zinc-900 border border-amber-500/40 text-xs font-bold text-dart-gold">75</button>
+              <button type="button" onclick="setBotPreset(85)" class="btn-press py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-300">85</button>
+            </div>
+          </div>
+
+          <!-- Formátum: Leg vagy Szett -->
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-2">Formátum</label>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" id="fmt-legs-btn" onclick="selectFormat('legs')" class="btn-press py-2.5 rounded-xl font-bold text-xs border border-dart-green bg-dart-green/15 text-dart-green">Leg alapú</button>
+              <button type="button" id="fmt-sets-btn" onclick="selectFormat('sets')" class="btn-press py-2.5 rounded-xl font-bold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">Szett alapú (Set)</button>
+            </div>
+          </div>
+
+          <!-- Leg szám -->
+          <div id="setup-legs-group">
+            <label class="block text-xs font-semibold text-zinc-400 mb-2">Nyert legig (First to)</label>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" onclick="selectLegs(1)" data-legs="1" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">1</button>
+              <button type="button" onclick="selectLegs(3)" data-legs="3" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-dart-green bg-dart-green/15 text-dart-green">3</button>
+              <button type="button" onclick="selectLegs(5)" data-legs="5" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">5</button>
+              <button type="button" onclick="selectLegs(6)" data-legs="6" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">6</button>
+            </div>
+          </div>
+
+          <!-- Szett szám -->
+          <div id="setup-sets-group" class="hidden space-y-3">
+            <label class="block text-xs font-semibold text-zinc-400">Szettek száma</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="selectBestOfSets(3)" data-sets="3" class="setup-sets-btn btn-press py-2.5 rounded-xl font-bold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">Best of 3</button>
+              <button type="button" onclick="selectBestOfSets(5)" data-sets="5" class="setup-sets-btn btn-press py-2.5 rounded-xl font-bold text-xs border border-dart-green bg-dart-green/15 text-dart-green">Best of 5</button>
+              <button type="button" onclick="selectBestOfSets(7)" data-sets="7" class="setup-sets-btn btn-press py-2.5 rounded-xl font-bold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">Best of 7</button>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input type="checkbox" id="two-clear-legs-chk" checked class="rounded border-zinc-600 bg-zinc-900 text-dart-green" />
+              Döntő szettben 2 leg különbséggel kell nyerni
+            </label>
+          </div>
+
+          <button type="button" onclick="launchConfiguredMatch()" class="btn-press w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-zinc-950 font-black text-base shadow-lg shadow-emerald-500/20">
+            Meccs indítása
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
+      <!-- 5. AKTÍV MECCS NÉZET                 -->
+      <!-- ==================================== -->
+      <section id="view-match" class="view-section space-y-2">
+        <!-- Meccs fejléc -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="confirmExitMatch()" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div>
+              <div id="match-mode-label" class="text-xs font-extrabold text-white leading-tight">501</div>
+              <div id="match-meta-label" class="text-[10px] text-zinc-400">First to 3 leg</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="match-turn-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold border bg-dart-green/20 text-dart-green border-dart-green/30">Te dobsz</span>
+            <button type="button" id="cam-toggle-btn" onclick="toggleCameraPanel()" title="Kamera figyelő" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+              <i class="fa-solid fa-camera text-xs"></i>
+            </button>
+            <button type="button" id="caller-toggle-btn" onclick="toggleCaller()" title="Bemondó ki/be" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-emerald-500/40 flex items-center justify-center text-dart-green">
+              <i class="fa-solid fa-volume-high text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Kamera panel (alapból rejtve) -->
+        <div id="camera-panel" class="hidden bg-dart-card border border-dart-border rounded-2xl p-2 space-y-2">
+          <div class="relative rounded-xl overflow-hidden bg-black h-36 sm:h-44 flex items-center justify-center">
+            <video id="dart-cam-video" autoplay playsinline muted class="w-full h-full object-cover transition-transform"></video>
+            <canvas id="dart-cam-canvas" class="hidden"></canvas>
+            <div id="cam-reticle" class="w-28 h-28 rounded-full border-2 border-dashed border-dart-green/80 flex items-center justify-center pointer-events-none"></div>
+            <div id="cam-status-badge" class="absolute bottom-2 left-2 bg-zinc-950/90 px-2 py-0.5 rounded-lg text-[10px] font-bold text-zinc-200 border border-zinc-700">Kamera inaktív</div>
+            <div id="cam-quality-badge" class="absolute top-2 right-2 bg-zinc-950/90 px-2 py-0.5 rounded-lg text-[10px] font-bold text-zinc-300 border border-zinc-700">Ellenőrzés...</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="adjustCamZoom(-0.5)" class="btn-press px-2 py-1 rounded-lg bg-zinc-800 text-xs font-bold">-</button>
+            <input type="range" id="cam-zoom-slider" min="1" max="4" step="0.1" value="1" oninput="setCamZoom(this.value)" class="flex-1" />
+            <span id="cam-zoom-value" class="text-[11px] font-bold text-dart-gold w-9 text-center">1.0x</span>
+            <button type="button" onclick="adjustCamZoom(0.5)" class="btn-press px-2 py-1 rounded-lg bg-zinc-800 text-xs font-bold">+</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5 justify-between">
+            <button type="button" onclick="switchCameraFacing()" class="btn-press px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-[10px] font-bold">Kamera váltás</button>
+            <button type="button" id="motion-detect-btn" onclick="toggleMotionDetect()" class="btn-press px-2.5 py-1 rounded-lg border text-[10px] font-bold bg-dart-green/20 border-dart-green/40 text-dart-green">Mozgás: BE</button>
+            <button type="button" id="auto-score-btn" onclick="toggleAutoScore()" class="btn-press px-2.5 py-1 rounded-lg border text-[10px] font-bold bg-dart-green/20 border-dart-green/40 text-dart-green">AUTO: BE</button>
+            <button type="button" onclick="simulateCameraDart()" class="btn-press px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-dart-gold text-[10px] font-bold">Teszt nyíl</button>
+          </div>
+        </div>
+
+        <!-- Eredményjelző -->
+        <div class="grid grid-cols-2 gap-2">
+          <div id="p1-card" class="bg-dart-card border-2 border-dart-green rounded-2xl p-2 text-center">
+            <div class="flex items-center justify-between text-[10px] text-zinc-400 font-bold mb-0.5">
+              <span id="p1-name" class="truncate text-white">Te</span>
+              <span class="flex gap-1 tabular-nums">
+                <span id="p1-sets" class="hidden text-dart-gold">S:0</span>
+                <span>L:<strong id="p1-legs" class="text-dart-green">0</strong></span>
+              </span>
+            </div>
+            <div id="p1-score" class="text-4xl font-black text-white tabular-nums leading-none">501</div>
+            <div class="flex justify-center gap-3 text-[10px] text-zinc-400 mt-1 tabular-nums">
+              <span>Átl: <strong id="p1-avg" class="text-zinc-200">0.0</strong></span>
+              <span>F9: <strong id="p1-f9" class="text-zinc-200">0.0</strong></span>
+            </div>
+          </div>
+          <div id="p2-card" class="bg-dart-card border border-dart-border rounded-2xl p-2 text-center opacity-80">
+            <div class="flex items-center justify-between text-[10px] text-zinc-400 font-bold mb-0.5">
+              <span id="p2-name" class="truncate text-white">Ellenfél</span>
+              <span class="flex gap-1 tabular-nums">
+                <span id="p2-sets" class="hidden text-dart-gold">S:0</span>
+                <span>L:<strong id="p2-legs" class="text-dart-gold">0</strong></span>
+              </span>
+            </div>
+            <div id="p2-score" class="text-4xl font-black text-white tabular-nums leading-none">501</div>
+            <div class="flex justify-center gap-3 text-[10px] text-zinc-400 mt-1 tabular-nums">
+              <span>Átl: <strong id="p2-avg" class="text-zinc-200">0.0</strong></span>
+              <span>Ut: <strong id="p2-last" class="text-zinc-200">-</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kiszálló javaslat -->
+        <div id="checkout-hint-bar" class="hidden bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-1 flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase text-dart-gold">Kiszálló</span>
+          <span id="checkout-hint-text" class="text-xs font-black text-white tracking-wide">T20 D20</span>
+        </div>
+
+        <!-- Módválasztó: Nyilanként / Összeg -->
+        <div class="flex bg-zinc-900 p-0.5 rounded-xl border border-zinc-800">
+          <button type="button" id="mode-dart-btn" onclick="setInputMode('dart')" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-dart-green text-zinc-950">Nyilanként</button>
+          <button type="button" id="mode-total-btn" onclick="setInputMode('total')" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-white">Összeg</button>
+        </div>
+
+        <!-- NYILANKÉNT PANEL -->
+        <div id="dart-input-panel" class="space-y-1.5">
+          <div class="grid grid-cols-3 gap-1.5">
+            <div id="dart-slot-0" class="bg-dart-card border border-zinc-700 rounded-xl py-1 text-center">
+              <div class="text-[9px] text-zinc-500 font-bold">1. nyíl</div>
+              <div class="text-base font-black text-white tabular-nums">-</div>
+            </div>
+            <div id="dart-slot-1" class="bg-dart-card border border-zinc-700 rounded-xl py-1 text-center">
+              <div class="text-[9px] text-zinc-500 font-bold">2. nyíl</div>
+              <div class="text-base font-black text-white tabular-nums">-</div>
+            </div>
+            <div id="dart-slot-2" class="bg-dart-card border border-zinc-700 rounded-xl py-1 text-center">
+              <div class="text-[9px] text-zinc-500 font-bold">3. nyíl</div>
+              <div class="text-base font-black text-white tabular-nums">-</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="mult-btn-1" onclick="setDartMultiplier(1)" class="btn-press py-2 rounded-xl font-extrabold text-xs border border-dart-green bg-dart-green/20 text-dart-green">Szimpla</button>
+            <button type="button" id="mult-btn-2" onclick="setDartMultiplier(2)" class="btn-press py-2 rounded-xl font-extrabold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">Dupla (D)</button>
+            <button type="button" id="mult-btn-3" onclick="setDartMultiplier(3)" class="btn-press py-2 rounded-xl font-extrabold text-xs border border-zinc-700 bg-zinc-900 text-zinc-300">Tripla (T)</button>
+          </div>
+
+          <div class="grid grid-cols-5 gap-1">
+            <button type="button" onclick="addDartHit(1)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">1</button>
+            <button type="button" onclick="addDartHit(2)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">2</button>
+            <button type="button" onclick="addDartHit(3)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">3</button>
+            <button type="button" onclick="addDartHit(4)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">4</button>
+            <button type="button" onclick="addDartHit(5)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">5</button>
+            <button type="button" onclick="addDartHit(6)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">6</button>
+            <button type="button" onclick="addDartHit(7)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">7</button>
+            <button type="button" onclick="addDartHit(8)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">8</button>
+            <button type="button" onclick="addDartHit(9)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">9</button>
+            <button type="button" onclick="addDartHit(10)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">10</button>
+            <button type="button" onclick="addDartHit(11)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">11</button>
+            <button type="button" onclick="addDartHit(12)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">12</button>
+            <button type="button" onclick="addDartHit(13)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">13</button>
+            <button type="button" onclick="addDartHit(14)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">14</button>
+            <button type="button" onclick="addDartHit(15)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">15</button>
+            <button type="button" onclick="addDartHit(16)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">16</button>
+            <button type="button" onclick="addDartHit(17)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">17</button>
+            <button type="button" onclick="addDartHit(18)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">18</button>
+            <button type="button" onclick="addDartHit(19)" class="btn-press py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 font-black text-sm">19</button>
+            <button type="button" onclick="addDartHit(20)" class="btn-press py-2.5 rounded-lg bg-zinc-800 border border-dart-green/40 font-black text-sm text-dart-green">20</button>
+          </div>
+
+          <div class="grid grid-cols-5 gap-1">
+            <button type="button" onclick="addSpecialDart('25', 25, 1)" class="btn-press py-2 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-dart-green font-black text-xs">25</button>
+            <button type="button" onclick="addSpecialDart('Bull', 50, 2)" class="btn-press py-2 rounded-lg bg-red-950/60 border border-red-500/40 text-dart-red font-black text-xs">BULL</button>
+            <button type="button" onclick="addSpecialDart('0', 0, 0)" class="btn-press py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-400 font-bold text-xs">0</button>
+            <button type="button" onclick="removeLastDart()" class="btn-press py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold text-xs"><i class="fa-solid fa-delete-left"></i></button>
+            <button type="button" onclick="submitDartVisit()" class="btn-press py-2 rounded-lg bg-dart-green text-zinc-950 font-black text-xs">OK</button>
+          </div>
+        </div>
+
+        <!-- ÖSSZEG PANEL -->
+        <div id="total-input-panel" class="hidden space-y-1.5">
+          <div class="bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-2 text-right text-3xl font-black text-white tabular-nums" id="score-input-display">0</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" onclick="appendDigit('1')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">1</button>
+            <button type="button" onclick="appendDigit('2')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">2</button>
+            <button type="button" onclick="appendDigit('3')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">3</button>
+            <button type="button" onclick="appendDigit('4')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">4</button>
+            <button type="button" onclick="appendDigit('5')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">5</button>
+            <button type="button" onclick="appendDigit('6')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">6</button>
+            <button type="button" onclick="appendDigit('7')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">7</button>
+            <button type="button" onclick="appendDigit('8')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">8</button>
+            <button type="button" onclick="appendDigit('9')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">9</button>
+            <button type="button" onclick="clearInput()" class="btn-press py-3 rounded-xl bg-zinc-800 border border-zinc-700 font-bold text-sm text-dart-red">Töröl</button>
+            <button type="button" onclick="appendDigit('0')" class="btn-press py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-lg">0</button>
+            <button type="button" onclick="submitInput()" class="btn-press py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm">OK</button>
+          </div>
+        </div>
+
+        <!-- Dobásnapló + Visszavonás -->
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <div id="throw-history-log" class="flex gap-1 overflow-x-auto text-[10px] text-zinc-500 flex-1"></div>
+          <button type="button" onclick="undoLastThrow()" class="btn-press shrink-0 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-[10px] font-bold text-zinc-300">
+            <i class="fa-solid fa-rotate-left"></i> Vissza
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
+      <!-- 6. ÓRA (AROUND THE CLOCK) NÉZET      -->
+      <!-- ==================================== -->
+      <section id="view-clock" class="view-section space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="navigate('dashboard')" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div>
+              <div class="text-sm font-bold text-white">Óra (Around the Clock)</div>
+              <div class="text-[11px] text-zinc-400">1-től 20-ig, majd Bull</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-zinc-400">Pontosság</div>
+            <div id="clock-accuracy" class="text-lg font-black text-blue-400 tabular-nums">0%</div>
+          </div>
+        </div>
+
+        <div class="bg-dart-card border border-blue-500/30 rounded-3xl p-8 text-center">
+          <div class="text-xs uppercase tracking-widest text-zinc-400 font-bold mb-1">Következő cél</div>
+          <div id="clock-target" class="text-8xl font-black text-white tabular-nums leading-none my-3">1</div>
+          <div class="flex justify-center gap-6 text-xs text-zinc-400 mt-5 tabular-nums">
+            <span>Haladás: <strong id="clock-progress" class="text-blue-400">0 / 21</strong></span>
+            <span>Dobott nyíl: <strong id="clock-darts" class="text-white">0</strong></span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" onclick="recordClockThrow('miss')" class="btn-press py-4 rounded-2xl bg-zinc-900 border border-zinc-700 text-zinc-400 font-extrabold text-sm">Mellé</button>
+          <button type="button" onclick="recordClockThrow('single')" class="btn-press py-4 rounded-2xl bg-blue-500/20 border border-blue-500/40 text-blue-300 font-extrabold text-sm">Szimpla (+1)</button>
+          <button type="button" onclick="recordClockThrow('double')" class="btn-press py-4 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-dart-green font-extrabold text-sm">Dupla (+2)</button>
+          <button type="button" onclick="recordClockThrow('triple')" class="btn-press py-4 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-dart-gold font-extrabold text-sm">Tripla (+3)</button>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
       <!-- 6B. KISZÁLLÓ-EDZŐ NÉZET              -->
       <!-- ==================================== -->
       <section id="view-checkout-trainer" class="view-section space-y-5">
