@@ -553,9 +553,14 @@
             <input type="range" id="cam-zoom-slider" min="1" max="4" step="0.1" value="1" oninput="setCamZoom(this.value)" class="w-full" />
             <div class="flex items-center justify-between pt-1 border-t border-zinc-800">
               <span class="text-[11px] font-bold text-zinc-300">Auto-pontlevonás & körváltás</span>
-              <button onclick="toggleAutoScore()" id="auto-score-btn" class="btn-press px-2.5 py-1 rounded-lg bg-dart-green/20 border border-dart-green/40 text-[10px] font-bold text-dart-green">
-                AUTO: BE
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button onclick="simulateCameraDart()" class="btn-press px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-[10px] font-bold text-dart-gold">
+                  Teszt nyíl
+                </button>
+                <button onclick="toggleAutoScore()" id="auto-score-btn" class="btn-press px-2.5 py-1 rounded-lg bg-dart-green/20 border border-dart-green/40 text-[10px] font-bold text-dart-green">
+                  AUTO: BE
+                </button>
+              </div>
             </div>
           </div>
           <p class="text-[11px] text-zinc-400">
@@ -1187,7 +1192,14 @@
 
       motionInterval = setInterval(() => {
         if (!video || video.readyState < 2) return;
-        ctx.drawImage(video, 0, 0, 64, 48);
+        // A digitális zoomnak megfelelően a kép középső részét elemezzük
+        const vw = video.videoWidth || 640;
+        const vh = video.videoHeight || 480;
+        const sw = vw / camZoom;
+        const sh = vh / camZoom;
+        const sx = (vw - sw) / 2;
+        const sy = (vh - sh) / 2;
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 64, 48);
         const frame = ctx.getImageData(0, 0, 64, 48).data;
 
         // Képminőség (fényerő + kontraszt) ellenőrzése a tábla láthatóságához
@@ -1228,7 +1240,7 @@
               const i = (y * 64 + x) * 4;
               const d = Math.abs(frame[i] - prevFrameData[i]) + Math.abs(frame[i + 1] - prevFrameData[i + 1]) + Math.abs(frame[i + 2] - prevFrameData[i + 2]);
               diff += d;
-              if (d > 55) {
+              if (d > 38) {
                 sumX += x;
                 sumY += y;
                 hotCount++;
@@ -1237,7 +1249,7 @@
           }
           const avgDiff = diff / (64 * 48);
           const now = Date.now();
-          if (avgDiff > 24 && hotCount > 6 && now - lastAutoDartTs > 1500) {
+          if (avgDiff > 3.5 && hotCount >= 8 && now - lastAutoDartTs > 1300) {
             lastAutoDartTs = now;
             if (autoScoreEnabled && currentMatch && currentMatch.turn === 'p1' && currentDarts.length < 3) {
               const cx = (sumX / hotCount) / 64 - 0.5;
@@ -1265,141 +1277,19 @@
           }
         }
         prevFrameData = frame;
-      }, 450);
+      }, 350);
     }
 
-    function estimateDartFromPoint(dx, dy) {
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 0.05) return { label: 'BULL', value: 50, mult: 2 };
-      if (dist < 0.1) return { label: '25', value: 25, mult: 1 };
-      if (dist > 0.45) return { label: '0', value: 0, mult: 0 };
-
-      const sectors = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-      let angle = Math.atan2(dx, -dy) * (180 / Math.PI);
-      if (angle < 0) angle += 360;
-      const idx = Math.floor(((angle + 9) % 360) / 18);
-      const num = sectors[idx] || 20;
-
-      if (dist > 0.36 && dist <= 0.45) return { label: `D${num}`, value: num * 2, mult: 2 };
-      if (dist > 0.21 && dist <= 0.27) return { label: `T${num}`, value: num * 3, mult: 3 };
-      return { label: `${num}`, value: num, mult: 1 };
-    }
-
-    // --- FIREBASE INICIALIZÁLÁS ---
-    async function initFirebase() {
-      const statusEl = document.getElementById('cloud-status-auth');
-      try {
-        const config = (typeof __firebase_config !== 'undefined' && __firebase_config)
-          ? JSON.parse(__firebase_config)
-          : {
-              apiKey: "AIzaSyDk4AhAU4q6oxNY7ujDq3sFfVt5QAEaeHc",
-              authDomain: "hdt-road.firebaseapp.com",
-              databaseURL: "https://hdt-road-default-rtdb.europe-west1.firebasedatabase.app",
-              projectId: "hdt-road",
-              storageBucket: "hdt-road.firebasestorage.app",
-              messagingSenderId: "962745369810",
-              appId: "1:962745369810:web:87e5a31c27e2b1b956590b",
-              measurementId: "G-35BLLYEF66"
-            };
-        const app = initializeApp(config);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        cloudEnabled = true;
-
-        onAuthStateChanged(auth, async (user) => {
-          if (user) {
-            currentUser = {
-              uid: user.uid,
-              name: user.displayName || (user.email ? user.email.split('@')[0] : 'Vendég Játékos')
-            };
-            await loadUserStats();
-            enterApp();
-          }
-        });
-
-        if (statusEl) {
-          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-dart-green inline-block"></span> Felhőszinkron és Online 1v1 aktív';
-        }
-      } catch (e) {
-        cloudEnabled = false;
-        if (statusEl) {
-          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-dart-gold inline-block"></span> Lokális mód aktív (offline használatra kész)';
-        }
-      }
-    }
-
-    // --- ADATMENTÉS / BETÖLTÉS ---
-    async function loadUserStats() {
-      if (!cloudEnabled || !auth?.currentUser) return;
-      try {
-        const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'profile', 'stats');
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          userStats = { ...userStats, ...snap.data() };
-        }
-      } catch (err) {
-        console.warn('Stat betöltési hiba:', err);
-      }
-    }
-
-    async function saveUserStats() {
-      if (!cloudEnabled || !auth?.currentUser) return;
-      try {
-        const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'profile', 'stats');
-        await setDoc(ref, userStats, { merge: true });
-      } catch (err) {
-        console.warn('Stat mentési hiba:', err);
-      }
-    }
-
-    // --- BEJELENTKEZÉS ---
-    window.switchAuthTab = (mode) => {
-      authMode = mode;
-      const isReg = mode === 'register';
-      document.getElementById('field-name').classList.toggle('hidden', !isReg);
-      document.getElementById('auth-submit-btn').textContent = isReg ? 'Fiók létrehozása' : 'Belépés';
-      document.getElementById('tab-login').className = `flex-1 py-2 text-sm font-semibold rounded-lg transition ${!isReg ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'}`;
-      document.getElementById('tab-register').className = `flex-1 py-2 text-sm font-semibold rounded-lg transition ${isReg ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'}`;
-    };
-
-    window.handleAuthSubmit = async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('auth-email').value.trim();
-      const password = document.getElementById('auth-password').value;
-      const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
-
-      if (!cloudEnabled) {
-        currentUser = { uid: 'local-' + Date.now(), name };
-        toast('Bejelentkezve lokális módban!', 'success');
-        enterApp();
-        return;
-      }
-
-      try {
-        if (authMode === 'register') {
-          const cred = await createUserWithEmailAndPassword(auth, email, password);
-          await updateProfile(cred.user, { displayName: name });
-          currentUser = { uid: cred.user.uid, name };
-          toast('Sikeres regisztráció!', 'success');
-        } else {
-          const cred = await signInWithEmailAndPassword(auth, email, password);
-          currentUser = { uid: cred.user.uid, name: cred.user.displayName || email.split('@')[0] };
-          toast('Sikeres belépés!', 'success');
-        }
-        await loadUserStats();
-        enterApp();
-      } catch (err) {
-        let msg = 'Sikertelen belépés';
-        if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
-          msg = 'Hibás e-mail cím vagy jelszó!';
-        } else if (err.code === 'auth/email-already-in-use') {
-          msg = 'Ez az e-mail cím már regisztrálva van!';
-        } else if (err.code === 'auth/weak-password') {
-          msg = 'A jelszónak legalább 6 karakternek kell lennie!';
-        } else if (err.message) {
-          msg = err.message;
-        }
-        toast(msg, 'error');
+    window.simulateCameraDart = () => {
+      if (!currentMatch || currentMatch.turn !== 'p1' || currentDarts.length >= 3) return;
+      const detected = { label: 'T20', value: 60, mult: 3 };
+      currentDarts.push(detected);
+      visitFlags.hadTriple = true;
+      renderDartInputUI();
+      const badge = document.getElementById('cam-status-badge');
+      if (badge) badge.textContent = `Teszt: ${detected.label} (${detected.value} pont)`;
+      if (currentDarts.length === 3) {
+        setTimeout(() => window.submitDartVisit(), 600);
       }
     };
 
