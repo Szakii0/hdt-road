@@ -634,9 +634,6 @@
             <p class="text-xs text-zinc-400">Részletes teljesítmény a fiókodhoz kötve • Cél: 75.0+ átlag</p>
           </div>
           <div class="flex gap-2">
-            <button onclick="loadDemoStats()" class="btn-press px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-dart-gold text-xs font-bold flex items-center gap-1.5">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Tesztadat betöltése
-            </button>
             <button onclick="confirmResetStats()" class="btn-press px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/40 text-dart-red text-xs font-bold flex items-center gap-1.5">
               <i class="fa-solid fa-trash"></i> Nullázás
             </button>
@@ -747,7 +744,7 @@
         <div class="bg-dart-card border border-dart-border rounded-3xl p-5">
           <h3 class="text-sm font-bold text-white mb-3">Korábbi meccsek és edzések</h3>
           <div id="match-history-list" class="space-y-2.5 text-sm">
-            <p class="text-zinc-500 text-xs">Még nincs rögzített meccs. Indíts egyet a Főmenüben vagy tölts be tesztadatot!</p>
+            <p class="text-zinc-500 text-xs">Még nincs rögzített meccs. Indíts egyet a Főmenüben!</p>
           </div>
         </div>
       </section>
@@ -769,14 +766,9 @@
         <div class="bg-dart-card border border-dart-border rounded-3xl p-6 space-y-4">
           <h3 class="text-sm font-bold text-white">Adatkezelés & Szinkronizáció</h3>
           <p class="text-xs text-zinc-400">A statisztikáid automatikusan mentődnek a fiókodba (vagy vendég módban erre az eszközre).</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button onclick="loadDemoStats(); navigate('stats');" class="btn-press py-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-dart-gold text-sm font-bold flex items-center justify-center gap-2">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Tesztadat betöltése
-            </button>
-            <button onclick="confirmResetStats()" class="btn-press py-3 rounded-xl bg-red-500/15 border border-red-500/40 text-dart-red text-sm font-bold flex items-center justify-center gap-2">
-              <i class="fa-solid fa-trash"></i> Összes statisztika nullázása
-            </button>
-          </div>
+          <button onclick="confirmResetStats()" class="btn-press w-full py-3 rounded-xl bg-red-500/15 border border-red-500/40 text-dart-red text-sm font-bold flex items-center justify-center gap-2">
+            <i class="fa-solid fa-trash"></i> Összes statisztika nullázása
+          </button>
           <button onclick="showLogoutConfirm()" class="btn-press w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-sm mt-2">
             Kijelentkezés a fiókból
           </button>
@@ -1002,10 +994,13 @@
     };
 
     function enterApp() {
-      document.getElementById('view-auth').classList.remove('active');
+      const authView = document.getElementById('view-auth');
+      authView.classList.remove('active', 'flex');
+      authView.classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
       document.getElementById('header-player-name').textContent = currentUser?.name || 'Játékos';
       navigate('dashboard');
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
     window.showLogoutConfirm = () => {
@@ -1022,7 +1017,10 @@
               if (cloudEnabled && auth) await signOut(auth).catch(() => {});
               currentUser = null;
               document.getElementById('app-shell').classList.add('hidden');
-              document.getElementById('view-auth').classList.add('active');
+              const authView = document.getElementById('view-auth');
+              authView.classList.remove('hidden');
+              authView.classList.add('active', 'flex');
+              window.scrollTo({ top: 0, behavior: 'instant' });
             }
           }
         ]
@@ -1034,6 +1032,7 @@
       document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
       const target = document.getElementById('view-' + viewId);
       if (target) target.classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'instant' });
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.nav === viewId;
@@ -1466,7 +1465,7 @@
       // Előzmények lista
       const listEl = document.getElementById('match-history-list');
       if (!userStats.history || userStats.history.length === 0) {
-        listEl.innerHTML = '<p class="text-zinc-500 text-xs">Még nincs rögzített meccs. Indíts egyet a Főmenüben vagy tölts be tesztadatot!</p>';
+        listEl.innerHTML = '<p class="text-zinc-500 text-xs">Még nincs rögzített meccs. Indíts egyet a Főmenüben!</p>';
       } else {
         listEl.innerHTML = userStats.history.map(h => `
           <div class="flex items-center justify-between bg-zinc-900/70 border border-zinc-800 rounded-xl px-4 py-3">
@@ -1591,7 +1590,7 @@
       updateDashboardUI();
       toast('Tesztstatisztikák betöltve!', 'success');
     };
-
+    // --- NULLÁZÁS ---
     window.confirmResetStats = () => {
       openModal(
         'Statisztika nullázása',
