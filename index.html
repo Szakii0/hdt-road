@@ -1891,172 +1891,149 @@
       document.getElementById('online-waiting-box').classList.add('hidden');
     };
 
-    // --- ÓRA (AROUND THE CLOCK) ---
-    const CLOCK_TARGETS = [...Array.from({ length: 20 }, (_, i) => String(i + 1)), 'BULL'];
-
-    window.startClockGame = () => {
-      clockState = { targetIdx: 0, darts: 0, hits: 0 };
-      renderClockUI();
-      navigate('clock');
-    };
-
-    window.recordClockThrow = (type) => {
-      clockState.darts++;
-      if (type !== 'miss') {
-        clockState.hits++;
-        const step = type === 'single' ? 1 : type === 'double' ? 2 : 3;
-        clockState.targetIdx = Math.min(CLOCK_TARGETS.length, clockState.targetIdx + step);
-      }
-
-      if (clockState.targetIdx >= CLOCK_TARGETS.length) {
-        const pct = Math.round((clockState.hits / clockState.darts) * 100);
-        openModal(
-          'Óra teljesítve! 🎯',
-          `${clockState.darts} nyílból fejezted be • Találati arány: ${pct}%`,
-          [{ label: 'Főmenü', class: 'w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm', onClick: () => { closeModal(); navigate('dashboard'); } }]
-        );
+    // --- ONLINE 1v1 SZOBA KEZELÉS (FIRESTORE) ---
+    window.createOnlineRoom = async () => {
+      if (!cloudEnabled || !db || !auth?.currentUser) {
+        toast('Az Online 1v1-hez felhőkapcsolat és bejelentkezés szükséges!', 'error');
         return;
       }
-      renderClockUI();
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const legsToWin = Number(document.getElementById('online-legs-select')?.value || 3);
+      const myF9 = userStats.f9Darts > 0 ? Number(((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1)) : 0;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
+
+      try {
+        await setDoc(roomRef, {
+          code,
+          status: 'waiting',
+          startScore: 501,
+          legsToWin,
+          hostUid: auth.currentUser.uid,
+          hostName: currentUser?.name || 'Host',
+          hostF9: myF9,
+          guestUid: null,
+          guestName: null,
+          guestF9: 0,
+          turnUid: auth.currentUser.uid,
+          p1Score: 501,
+          p2Score: 501,
+          p1Legs: 0,
+          p2Legs: 0,
+          lastThrowScore: null,
+          lastThrowBy: null,
+          updatedAt: Date.now()
+        });
+        onlineRoomCode = code;
+        document.getElementById('waiting-room-code').textContent = code;
+        document.getElementById('online-waiting-box').classList.remove('hidden');
+        toast(`Szoba létrehozva: ${code}`, 'success');
+        listenToOnlineRoom(code, true);
+      } catch (err) {
+        console.error('Online szoba létrehozási hiba:', err);
+        toast('Nem sikerült létrehozni a szobát.', 'error');
+      }
     };
 
-    function renderClockUI() {
-      document.getElementById('clock-target').textContent = CLOCK_TARGETS[clockState.targetIdx] || 'KÉSZ';
-      document.getElementById('clock-darts').textContent = clockState.darts;
-      document.getElementById('clock-progress').textContent = `${clockState.targetIdx} / ${CLOCK_TARGETS.length}`;
-      const acc = clockState.darts > 0 ? Math.round((clockState.hits / clockState.darts) * 100) : 0;
-      document.getElementById('clock-accuracy').textContent = `${acc}%`;
+    window.joinOnlineRoom = async () => {
+      if (!cloudEnabled || !db || !auth?.currentUser) {
+        toast('Az Online 1v1-hez felhőkapcsolat és bejelentkezés szükséges!', 'error');
+        return;
+      }
+      const code = document.getElementById('join-room-code')?.value.trim();
+      if (!code || code.length !== 4) {
+        toast('Adj meg egy érvényes 4 jegyű szobakódot!', 'error');
+        return;
+      }
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
+      try {
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          toast('Nem található ilyen szoba!', 'error');
+          return;
+        }
+        const data = snap.data();
+        if (data.status !== 'waiting' && data.guestUid !== auth.currentUser.uid && data.hostUid !== auth.currentUser.uid) {
+          toast('Ez a szoba már tele van!', 'error');
+          return;
+        }
+        const myF9 = userStats.f9Darts > 0 ? Number(((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1)) : 0;
+        await updateDoc(roomRef, {
+          guestUid: auth.currentUser.uid,
+          guestName: currentUser?.name || 'Vendég',
+          guestF9: myF9,
+          status: 'playing',
+          updatedAt: Date.now()
+        });
+        onlineRoomCode = code;
+        toast(`Csatlakoztál a(z) ${code} szobához!`, 'success');
+        listenToOnlineRoom(code, false);
+      } catch (err) {
+        console.error('Csatlakozási hiba:', err);
+        toast('Hiba a szobához csatlakozáskor.', 'error');
+      }
+    };
+
+    function listenToOnlineRoom(code, isHost) {
+      if (roomUnsubscribe) roomUnsubscribe();
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
+      roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) {
+          toast('A szoba bezárult.', 'info');
+          onlineRoomCode = null;
+          if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+          return;
+        }
+        const data = snap.data();
+        if (data.status === 'playing' && !currentMatch) {
+          document.getElementById('online-waiting-box')?.classList.add('hidden');
+          startMatch({
+            mode: 'online',
+            startScore: data.startScore || 501,
+            legsToWin: data.legsToWin || 3,
+            format: 'legs',
+            player1Name: isHost ? data.hostName : data.guestName,
+            opponentName: isHost ? (data.guestName || 'Ellenfél') : (data.hostName || 'Ellenfél'),
+            opponentF9: isHost ? (data.guestF9 || 0) : (data.hostF9 || 0)
+          });
+        }
+        if (currentMatch && currentMatch.mode === 'online') {
+          currentMatch.p1.score = isHost ? data.p1Score : data.p2Score;
+          currentMatch.p2.score = isHost ? data.p2Score : data.p1Score;
+          currentMatch.p1.legs = isHost ? data.p1Legs : data.p2Legs;
+          currentMatch.p2.legs = isHost ? data.p2Legs : data.p1Legs;
+          currentMatch.turn = (data.turnUid === auth.currentUser?.uid) ? 'p1' : 'p2';
+          if (data.lastThrowBy && data.lastThrowBy !== auth.currentUser?.uid && data.lastThrowScore !== null) {
+            currentMatch.p2.lastThrow = data.lastThrowScore;
+          }
+          renderMatchUI();
+        }
+      }, (err) => {
+        console.error('Szoba figyelési hiba:', err);
+        toast('Megszakadt a kapcsolat a szobával.', 'error');
+      });
     }
 
-    // --- STATISZTIKÁK & GRAFIKON ---
-    function updateStatsUI() {
-      const avg = userStats.totalDarts > 0 ? (userStats.totalPoints / userStats.totalDarts) * 3 : 0;
-      const f9 = userStats.f9Darts > 0 ? (userStats.f9Points / userStats.f9Darts) * 3 : 0;
-      const coPct = userStats.coAttempts > 0 ? Math.round((userStats.coHits / userStats.coAttempts) * 100) : 0;
-      const winPct = userStats.matchesPlayed > 0 ? Math.round((userStats.matchesWon / userStats.matchesPlayed) * 100) : 0;
-      const noTriplePct = userStats.totalVisits > 0 ? Math.round((userStats.noTripleRounds / userStats.totalVisits) * 100) : 0;
-
-      document.getElementById('stat-avg').textContent = avg.toFixed(2);
-      document.getElementById('stat-f9').textContent = f9.toFixed(2);
-      document.getElementById('stat-win-pct').textContent = `${winPct}%`;
-      document.getElementById('stat-matches-meta').textContent = `${userStats.matchesWon} / ${userStats.matchesPlayed} meccs`;
-      document.getElementById('stat-best-leg').textContent = userStats.bestLegDarts || '-';
-      document.getElementById('stat-total-darts').textContent = `${userStats.totalDarts} nyíl összesen`;
-
-      document.getElementById('stat-high-co').textContent = userStats.highCheckout;
-      document.getElementById('stat-co-pct').textContent = `${coPct}%`;
-      document.getElementById('stat-co-meta').textContent = `${userStats.coHits} / ${userStats.coAttempts} kísérlet`;
-      document.getElementById('stat-no-triple').textContent = userStats.noTripleRounds;
-      document.getElementById('stat-no-triple-pct').textContent = `${noTriplePct}% a körökből`;
-      document.getElementById('stat-errors').textContent = `${userStats.sectorMisses} / ${userStats.busts}`;
-
-      document.getElementById('stat-180').textContent = userStats.tons180;
-      document.getElementById('stat-140').textContent = userStats.tons140;
-      document.getElementById('stat-100').textContent = userStats.tons100;
-      document.getElementById('stat-60').textContent = userStats.scores60;
-      document.getElementById('stat-40').textContent = userStats.scores40;
-      document.getElementById('stat-low').textContent = userStats.scoresLow;
-
-      // Előzmények lista
-      const listEl = document.getElementById('match-history-list');
-      if (!userStats.history || userStats.history.length === 0) {
-        listEl.innerHTML = '<p class="text-zinc-500 text-xs">Még nincs rögzített meccs. Indíts egyet a Főmenüben!</p>';
-      } else {
-        listEl.innerHTML = userStats.history.map(h => `
-          <div class="flex items-center justify-between bg-zinc-900/70 border border-zinc-800 rounded-xl px-4 py-3">
-            <div>
-              <div class="font-bold text-white text-xs">${h.mode} <span class="text-zinc-500 font-normal ml-1">${h.date}</span></div>
-              <div class="text-[11px] text-zinc-400">Átlag: <strong class="text-dart-green tabular-nums">${h.avg}</strong></div>
-            </div>
-            <div class="text-right">
-              <span class="px-2.5 py-1 rounded-lg text-xs font-black tabular-nums ${h.won ? 'bg-dart-green/20 text-dart-green' : 'bg-dart-red/20 text-dart-red'}">${h.result}</span>
-            </div>
-          </div>
-        `).join('');
-      }
-
-      // 1. Chart.js: Átlag fejlődés
-      const ctx = document.getElementById('avgChart');
-      if (ctx) {
-        const reversed = [...(userStats.history || [])].reverse();
-        const labels = reversed.length ? reversed.map((_, i) => `#${i + 1}`) : ['#1', '#2', '#3'];
-        const dataPts = reversed.length ? reversed.map(h => h.avg) : [avg, avg, avg];
-
-        if (avgChartInstance) avgChartInstance.destroy();
-        avgChartInstance = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels,
-            datasets: [
-              { label: '3 nyilas átlag', data: dataPts, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.15)', fill: true, tension: 0.35, borderWidth: 3, pointRadius: 4 },
-              { label: 'HDT cél (75)', data: labels.map(() => 75), borderColor: '#f59e0b', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 }
-            ]
-          },
-          options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: '#a1a1aa', font: { size: 11 } } } },
-            scales: {
-              y: { min: 0, max: 110, grid: { color: '#27272a' }, ticks: { color: '#71717a' } },
-              x: { grid: { display: false }, ticks: { color: '#71717a' } }
-            }
-          }
+    async function pushOnlineMove(score, isCheckout) {
+      if (!onlineRoomCode || !db || !auth?.currentUser || !currentMatch) return;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', onlineRoomCode);
+      try {
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const isHost = data.hostUid === auth.currentUser.uid;
+        const nextTurnUid = isHost ? data.guestUid : data.hostUid;
+        await updateDoc(roomRef, {
+          p1Score: isHost ? currentMatch.p1.score : currentMatch.p2.score,
+          p2Score: isHost ? currentMatch.p2.score : currentMatch.p1.score,
+          p1Legs: isHost ? currentMatch.p1.legs : currentMatch.p2.legs,
+          p2Legs: isHost ? currentMatch.p2.legs : currentMatch.p1.legs,
+          turnUid: isCheckout ? auth.currentUser.uid : (nextTurnUid || auth.currentUser.uid),
+          lastThrowScore: score,
+          lastThrowBy: auth.currentUser.uid,
+          updatedAt: Date.now()
         });
-      }
-
-      // 2. Chart.js: Ponteloszlás
-      const distCtx = document.getElementById('distChart');
-      if (distCtx) {
-        if (distChartInstance) distChartInstance.destroy();
-        distChartInstance = new Chart(distCtx, {
-          type: 'bar',
-          data: {
-            labels: ['0-39', '40-59', '60-99', '100-139', '140-179', '180'],
-            datasets: [{
-              label: 'Körök száma',
-              data: [userStats.scoresLow, userStats.scores40, userStats.scores60, userStats.tons100, userStats.tons140, userStats.tons180],
-              backgroundColor: ['#52525b', '#71717a', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'],
-              borderRadius: 6
-            }]
-          },
-          options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              y: { grid: { color: '#27272a' }, ticks: { color: '#71717a', precision: 0 } },
-              x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 10 } } }
-            }
-          }
-        });
-      }
-
-      // 3. Chart.js: Leggyakoribb kiszállók
-      const coCtx = document.getElementById('coChart');
-      if (coCtx) {
-        const entries = Object.entries(userStats.favoriteCheckouts || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
-        const coLabels = entries.length ? entries.map(e => e[0]) : ['Nincs még adat'];
-        const coVals = entries.length ? entries.map(e => e[1]) : [0];
-        if (coChartInstance) coChartInstance.destroy();
-        coChartInstance = new Chart(coCtx, {
-          type: 'bar',
-          data: {
-            labels: coLabels,
-            datasets: [{
-              label: 'Sikeres kiszállók',
-              data: coVals,
-              backgroundColor: '#f59e0b',
-              borderRadius: 6
-            }]
-          },
-          options: {
-            indexAxis: 'y',
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { grid: { color: '#27272a' }, ticks: { color: '#71717a', precision: 0 } },
-              y: { grid: { display: false }, ticks: { color: '#f4f4f5', font: { weight: 'bold' } } }
-            }
-          }
-        });
+      } catch (err) {
+        console.error('Online dobás szinkronizálási hiba:', err);
       }
     }
 
@@ -2128,142 +2105,139 @@
       renderDailyCard();
     }
 
-    window.openBotSetup = () => {
-      setupConfig = { ...setupConfig, mode: 'bot', startScore: 501, legsToWin: 3, botAvg: 75 };
-      document.getElementById('setup-title').textContent = 'Bot elleni meccs';
-      document.getElementById('setup-score-group').classList.add('hidden');
-      document.getElementById('setup-local-names-group')?.classList.add('hidden');
-      document.getElementById('setup-bot-group').classList.remove('hidden');
-      updateBotSlider(75);
-      navigate('setup');
-    };
+    function updateStatsUI() {
+      const avg = userStats.totalDarts > 0 ? (userStats.totalPoints / userStats.totalDarts) * 3 : 0;
+      const f9 = userStats.f9Darts > 0 ? (userStats.f9Points / userStats.f9Darts) * 3 : 0;
+      const winPct = userStats.matchesPlayed > 0 ? Math.round((userStats.matchesWon / userStats.matchesPlayed) * 100) : 0;
+      const coPct = userStats.coAttempts > 0 ? Math.round((userStats.coHits / userStats.coAttempts) * 100) : 0;
+      const noTriplePct = userStats.totalVisits > 0 ? Math.round((userStats.noTripleRounds / userStats.totalVisits) * 100) : 0;
 
-    window.openLocal1v1Setup = () => {
-      setupConfig = { ...setupConfig, mode: 'local1v1', startScore: 501, legsToWin: 3 };
-      document.getElementById('setup-title').textContent = 'Helyi 1v1 (1 telefonon)';
-      document.getElementById('setup-score-group').classList.remove('hidden');
-      document.getElementById('setup-bot-group').classList.add('hidden');
-      document.getElementById('setup-local-names-group')?.classList.remove('hidden');
-      const p1Input = document.getElementById('local-p1-name');
-      const p2Input = document.getElementById('local-p2-name');
-      if (p1Input && !p1Input.value) p1Input.value = currentUser?.name || 'Játékos 1';
-      if (p2Input && !p2Input.value) p2Input.value = 'Játékos 2';
-      selectStartScore(501);
-      navigate('setup');
-    };
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setText('stat-avg', avg.toFixed(2));
+      setText('stat-f9', f9.toFixed(2));
+      setText('stat-win-pct', `${winPct}%`);
+      setText('stat-matches-meta', `${userStats.matchesWon} / ${userStats.matchesPlayed} meccs`);
+      setText('stat-best-leg', userStats.bestLegDarts ? `${userStats.bestLegDarts} nyíl` : '-');
+      setText('stat-total-darts', `${userStats.totalDarts} nyíl összesen`);
+      setText('stat-high-co', userStats.highCheckout);
+      setText('stat-co-pct', `${coPct}%`);
+      setText('stat-co-meta', `${userStats.coHits} / ${userStats.coAttempts} kísérlet`);
+      setText('stat-no-triple', userStats.noTripleRounds);
+      setText('stat-no-triple-pct', `${noTriplePct}% a körökből`);
+      setText('stat-errors', `${userStats.sectorMisses} / ${userStats.busts}`);
+      setText('stat-180', userStats.tons180);
+      setText('stat-140', userStats.tons140);
+      setText('stat-100', userStats.tons100);
+      setText('stat-60', userStats.scores60);
+      setText('stat-40', userStats.scores40);
+      setText('stat-low', userStats.scoresLow);
 
-    window.openClassicSetup = () => {
-      setupConfig = { ...setupConfig, mode: 'classic', startScore: 501, legsToWin: 3, botAvg: 75 };
-      document.getElementById('setup-title').textContent = '501 / 301 Klasszikus';
-      document.getElementById('setup-score-group').classList.remove('hidden');
-      document.getElementById('setup-local-names-group')?.classList.add('hidden');
-      document.getElementById('setup-bot-group').classList.add('hidden');
-      selectStartScore(501);
-      navigate('setup');
-    };
-
-    window.selectStartScore = (score) => {
-      setupConfig.startScore = score;
-      document.querySelectorAll('.setup-score-btn').forEach(b => {
-        const active = Number(b.dataset.score) === score;
-        b.className = `setup-score-btn btn-press py-3 rounded-xl font-black text-lg border ${active ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
-      });
-    };
-
-    window.selectFormat = (fmt) => {
-      setupConfig.format = fmt;
-      const isSets = fmt === 'sets';
-      document.getElementById('setup-legs-group').classList.toggle('hidden', isSets);
-      document.getElementById('setup-sets-group').classList.toggle('hidden', !isSets);
-      document.getElementById('fmt-legs-btn').className = `btn-press py-2.5 rounded-xl font-bold text-xs border ${!isSets ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
-      document.getElementById('fmt-sets-btn').className = `btn-press py-2.5 rounded-xl font-bold text-xs border ${isSets ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
-    };
-
-    window.selectBestOfSets = (bestOf) => {
-      setupConfig.bestOfSets = bestOf;
-      setupConfig.setsToWin = Math.ceil(bestOf / 2);
-      document.querySelectorAll('.setup-sets-btn').forEach(b => {
-        const active = Number(b.dataset.sets) === bestOf;
-        b.className = `setup-sets-btn btn-press py-2.5 rounded-xl font-bold text-xs border ${active ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
-      });
-    };
-
-    window.selectLegs = (l) => {
-      setupConfig.legsToWin = l;
-      document.querySelectorAll('.setup-legs-btn').forEach(b => {
-        const active = Number(b.dataset.legs) === l;
-        b.className = `setup-legs-btn btn-press py-2.5 rounded-xl font-bold border ${active ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
-      });
-    };
-
-    window.updateBotSlider = (val) => {
-      setupConfig.botAvg = Number(val);
-      document.getElementById('bot-avg-display').textContent = val;
-    };
-
-    window.setBotPreset = (val) => {
-      document.getElementById('bot-avg-slider').value = val;
-      updateBotSlider(val);
-    };
-
-    window.launchConfiguredMatch = () => {
-      const twoClear = document.getElementById('two-clear-legs-chk')?.checked ?? true;
-      const p1Name = setupConfig.mode === 'local1v1'
-        ? (document.getElementById('local-p1-name')?.value.trim() || 'Játékos 1')
-        : (currentUser?.name || 'Te');
-      const p2Name = setupConfig.mode === 'local1v1'
-        ? (document.getElementById('local-p2-name')?.value.trim() || 'Játékos 2')
-        : (setupConfig.mode === 'bot' ? `Bot (${setupConfig.botAvg})` : 'Gyakorlás');
-      startMatch({
-        mode: setupConfig.mode,
-        startScore: setupConfig.startScore,
-        legsToWin: setupConfig.legsToWin,
-        format: setupConfig.format || 'legs',
-        setsToWin: setupConfig.setsToWin || 3,
-        bestOfSets: setupConfig.bestOfSets || 5,
-        legsPerSet: setupConfig.legsPerSet || 3,
-        twoClearDeciding: twoClear,
-        botAvg: setupConfig.botAvg,
-        player1Name: p1Name,
-        opponentName: p2Name
-      });
-    };
-
-    window.start121Game = () => {
-      startMatch({ mode: '121', startScore: 121, legsToWin: 99, target121: 121, format: 'legs', opponentName: '9 nyilas cél' });
-    };
-
-    function startMatch(cfg) {
-      currentMatch = {
-        ...cfg,
-        format: cfg.format || 'legs',
-        turn: 'p1',
-        legStarter: 'p1',
-        p1: { name: cfg.player1Name || currentUser?.name || 'Te', score: cfg.startScore, legs: 0, sets: 0, points: 0, darts: 0, legDarts: 0, throws: [] },
-        p2: { name: cfg.opponentName || 'Bot', score: cfg.startScore, legs: 0, sets: 0, points: 0, darts: 0, legDarts: 0, throws: [], lastThrow: '-' }
-      };
-      inputBuffer = '';
-      currentDarts = [];
-      dartMultiplier = 1;
-      resetVisitFlags();
-      renderMatchUI();
-      renderDartInputUI();
-      navigate('match');
-
-      // Meccs előtti bemondás
-      const p1Name = currentMatch.p1.name;
-      const p2Name = currentMatch.p2.name;
-      if (cfg.mode === 'online') {
-        const myF9 = userStats.f9Darts > 0 ? ((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1) : '0';
-        const oppF9 = cfg.opponentF9 ? Number(cfg.opponentF9).toFixed(1) : '0';
-        speakCaller(`${p1Name}, 9 nyilas átlag ${myF9}, kontra ${p2Name}, 9 nyilas átlag ${oppF9}`, { rate: 1.0, pitch: 1.05 });
-      } else {
-        speakCaller(`${p1Name} kontra ${p2Name}`, { rate: 1.0, pitch: 1.05 });
+      const histEl = document.getElementById('match-history-list');
+      if (histEl) {
+        if (!userStats.history || userStats.history.length === 0) {
+          histEl.innerHTML = '<p class="text-zinc-500 text-xs">Még nincs rögzített meccs. Indíts egyet a Főmenüben!</p>';
+        } else {
+          histEl.innerHTML = userStats.history.slice(0, 15).map(h => `
+            <div class="flex items-center justify-between bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5">
+              <div>
+                <div class="font-bold text-white text-xs">${h.mode} <span class="text-zinc-500 font-normal ml-1">${h.date || ''}</span></div>
+                <div class="text-[11px] text-zinc-400">Eredmény: <strong class="${h.won ? 'text-dart-green' : 'text-dart-red'}">${h.result}</strong></div>
+              </div>
+              <div class="text-right tabular-nums">
+                <div class="text-xs font-black text-white">${Number(h.avg || 0).toFixed(1)}</div>
+                <div class="text-[10px] text-zinc-500">átlag</div>
+              </div>
+            </div>
+          `).join('');
+        }
       }
 
-      // 1v1 meccseknél (Bot, Online vagy Helyi 1v1) Bullra dobás a kezdésért
-      if (cfg.mode === 'bot' || cfg.mode === 'online' || cfg.mode === 'local1v1') {
-        openBulloffModal();
+      if (typeof Chart === 'undefined') return;
+
+      const avgCanvas = document.getElementById('avgChart');
+      if (avgCanvas) {
+        const recent = [...(userStats.history || [])].slice(0, 12).reverse();
+        if (avgChartInstance) avgChartInstance.destroy();
+        avgChartInstance = new Chart(avgCanvas, {
+          type: 'line',
+          data: {
+            labels: recent.length ? recent.map((h, i) => h.date || `#${i + 1}`) : ['Nincs adat'],
+            datasets: [
+              {
+                label: '3 nyilas átlag',
+                data: recent.length ? recent.map(h => h.avg || 0) : [0],
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                fill: true,
+                tension: 0.35
+              },
+              {
+                label: 'HDT Cél (75)',
+                data: (recent.length ? recent : [0]).map(() => 75),
+                borderColor: '#f59e0b',
+                borderDash: [5, 5],
+                pointRadius: 0
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#a1a1aa', font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#27272a' } },
+              y: { beginAtZero: true, ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#27272a' } }
+            }
+          }
+        });
+      }
+
+      const distCanvas = document.getElementById('distChart');
+      if (distCanvas) {
+        if (distChartInstance) distChartInstance.destroy();
+        distChartInstance = new Chart(distCanvas, {
+          type: 'bar',
+          data: {
+            labels: ['0-39', '40-59', '60-99', '100+', '140+', '180'],
+            datasets: [{
+              label: 'Körök',
+              data: [userStats.scoresLow, userStats.scores40, userStats.scores60, userStats.tons100, userStats.tons140, userStats.tons180],
+              backgroundColor: ['#52525b', '#a1a1aa', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#a1a1aa', font: { size: 10 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#27272a' } }
+            }
+          }
+        });
+      }
+
+      const coCanvas = document.getElementById('coChart');
+      if (coCanvas) {
+        const entries = Object.entries(userStats.favoriteCheckouts || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        if (coChartInstance) coChartInstance.destroy();
+        coChartInstance = new Chart(coCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: entries.length ? entries.map(e => e[0]) : ['Nincs adat'],
+            datasets: [{
+              data: entries.length ? entries.map(e => e[1]) : [1],
+              backgroundColor: entries.length ? ['#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#a855f7', '#06b6d4'] : ['#27272a'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right', labels: { color: '#a1a1aa', font: { size: 11 } } } }
+          }
+        });
       }
     }
 
