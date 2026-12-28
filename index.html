@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="hu" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <title>HDT Road – Hungarian Darts Trophy Trainer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Chart.js for Statistics Graph -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            dart: {
+              bg: '#09090b',
+              card: '#141417',
+              cardHover: '#1c1c21',
+              border: '#27272a',
+              green: '#10b981',
+              gold: '#f59e0b',
+              red: '#ef4444',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Alap stílusok és mobilos érintésoptimalizálás */
+    html, body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    
+    /* Egyedi scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+    /* Gomb nyomási animáció */
+    .btn-press {
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-press:active { transform: scale(0.95); }
+
+    /* Range slider stílus */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #27272a;
+      height: 8px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #f59e0b;
+      cursor: pointer;
+      border: 3px solid #09090b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+    }
+
+    /* Sima nézetváltás */
+    .view-section { display: none; animation: fadeIn 0.2s ease-out; }
+    .view-section.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-dart-bg text-zinc-100 selection:bg-dart-green/30 selection:text-emerald-200">
+
+  <!-- ÜZENETKÜLDŐ TOAST / ÉRTESÍTÉS -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-full max-w-sm px-4 pointer-events-none"></div>
+
+  <!-- EGYEDI MODÁL (alert() / confirm() helyett) -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-dart-card border border-dart-border rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+      <div id="modal-icon" class="w-12 h-12 rounded-full bg-dart-gold/15 text-dart-gold flex items-center justify-center text-xl mb-4 mx-auto">
+        <i class="fa-solid fa-bullseye"></i>
+      </div>
+      <h3 id="modal-title" class="text-xl font-bold text-center text-white mb-2">Cím</h3>
+      <p id="modal-body" class="text-sm text-zinc-400 text-center mb-6"></p>
+      <div id="modal-actions" class="flex gap-3"></div>
+    </div>
+  </div>
+
+  <!-- KISZÁLLÓ (CHECKOUT) NYÍLSZÁM VÁLASZTÓ MODÁL -->
+  <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-dart-card border border-dart-border rounded-2xl w-full max-w-xs p-6 shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-full bg-dart-green/20 text-dart-green flex items-center justify-center text-2xl mx-auto mb-3">
+        <i class="fa-solid fa-trophy"></i>
+      </div>
+      <h3 class="text-xl font-extrabold text-white mb-1">KISZÁLLÓ!</h3>
+      <p id="checkout-modal-desc" class="text-sm text-zinc-400 mb-5">Hányadik nyíllal szálltál ki ebben a körben?</p>
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <button onclick="confirmCheckoutDarts(1)" class="btn-press py-4 rounded-xl bg-zinc-800 hover:bg-dart-green hover:text-black font-black text-xl border border-zinc-700">1</button>
+        <button onclick="confirmCheckoutDarts(2)" class="btn-press py-4 rounded-xl bg-zinc-800 hover:bg-dart-green hover:text-black font-black text-xl border border-zinc-700">2</button>
+        <button onclick="confirmCheckoutDarts(3)" class="btn-press py-4 rounded-xl bg-zinc-800 hover:bg-dart-green hover:text-black font-black text-xl border border-zinc-700">3</button>
+      </div>
+      <button onclick="closeCheckoutModal()" class="text-xs text-zinc-500 hover:text-zinc-300 underline">Mégse</button>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 1. BEJELENTKEZÉS / PROFIL NÉZET            -->
+  <!-- ========================================== -->
+  <section id="view-auth" class="view-section active min-h-screen flex flex-col justify-center items-center p-4">
+    <div class="w-full max-w-md">
+      <!-- Logó & Cím -->
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-amber-500/20 border border-emerald-500/30 mb-4 shadow-lg shadow-emerald-500/10">
+          <i class="fa-solid fa-bullseye text-3xl text-dart-green"></i>
+        </div>
+        <h1 class="text-3xl font-black tracking-tight text-white">
+          HDT <span class="text-dart-gold">ROAD</span>
+        </h1>
+        <p class="text-xs uppercase tracking-[0.2em] text-zinc-400 font-semibold mt-1">
+          Hungarian Darts Trophy Trainer
+        </p>
+      </div>
+
+      <!-- Kártya -->
+      <div class="bg-dart-card border border-dart-border rounded-3xl p-6 shadow-2xl">
+        <div class="flex bg-zinc-900 p-1 rounded-xl mb-6 border border-zinc-800">
+          <button id="tab-login" onclick="switchAuthTab('login')" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-zinc-800 text-white transition">Bejelentkezés</button>
+          <button id="tab-register" onclick="switchAuthTab('register')" class="flex-1 py-2 text-sm font-semibold rounded-lg text-zinc-400 hover:text-white transition">Regisztráció</button>
+        </div>
+
+        <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+          <div id="field-name" class="hidden">
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Játékosnév (megjelenik a meccseken)</label>
+            <input type="text" id="auth-name" placeholder="Pl. Bence_180" class="w-full px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:border-dart-green transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">E-mail cím</label>
+            <input type="email" id="auth-email" required placeholder="pelda@darts.hu" class="w-full px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:border-dart-green transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Jelszó</label>
+            <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:border-dart-green transition" />
+          </div>
+
+          <button type="submit" id="auth-submit-btn" class="btn-press w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-zinc-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20">
+            Belépés
+          </button>
+        </form>
+
+        <div class="relative my-6">
+          <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-zinc-800"></div></div>
+          <div class="relative flex justify-center text-xs"><span class="px-3 bg-dart-card text-zinc-500">vagy</span></div>
+        </div>
+
+        <button onclick="handleGuestLogin()" class="btn-press w-full py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold text-sm flex items-center justify-center gap-2">
+          <i class="fa-solid fa-bolt text-dart-gold"></i>
+          Vendég / Gyors belépés
+        </button>
+
+        <p id="cloud-status-auth" class="text-[11px] text-center text-zinc-500 mt-4 flex items-center justify-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-zinc-600 inline-block"></span> Kapcsolódás ellenőrzése...
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- FŐ ALKALMAZÁS KERET (Bejelentkezés után)   -->
+  <!-- ========================================== -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col min-h-screen pb-20 md:pb-6">
+
+    <!-- Felső fejléc -->
+    <header class="sticky top-0 z-30 bg-dart-bg/90 backdrop-blur-md border-b border-dart-border px-4 py-3">
+      <div class="max-w-4xl mx-auto flex items-center justify-between">
+        <div class="flex items-center gap-2.5 cursor-pointer" onclick="navigate('dashboard')">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-amber-500/20 border border-emerald-500/30 flex items-center justify-center">
+            <i class="fa-solid fa-bullseye text-dart-green text-lg"></i>
+          </div>
+          <div>
+            <div class="font-black text-base leading-none tracking-tight">HDT <span class="text-dart-gold">ROAD</span></div>
+            <div id="header-player-name" class="text-[11px] text-zinc-400 font-medium mt-0.5">Játékos</div>
+          </div>
+        </div>
+
+        <!-- Asztali navigáció -->
+        <nav class="hidden md:flex items-center gap-1 bg-dart-card p-1 rounded-xl border border-dart-border">
+          <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold text-zinc-400 hover:text-white transition">Főmenü</button>
+          <button onclick="navigate('online')" data-nav="online" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold text-zinc-400 hover:text-white transition">Játék</button>
+          <button onclick="navigate('stats')" data-nav="stats" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold text-zinc-400 hover:text-white transition">Statisztika</button>
+          <button onclick="navigate('profile')" data-nav="profile" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold text-zinc-400 hover:text-white transition">Profil</button>
+        </nav>
+
+        <button onclick="showLogoutConfirm()" title="Kijelentkezés" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-400 hover:text-dart-red">
+          <i class="fa-solid fa-right-from-bracket text-sm"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- KÖZPONTI TARTALOM -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 pt-5">
+
+      <!-- ==================================== -->
+      <!-- 2. FŐMENÜ (DASHBOARD)                -->
+      <!-- ==================================== -->
+      <section id="view-dashboard" class="view-section space-y-6">
+
+        <!-- Motiváló HDT Cél kártya -->
+        <div class="relative overflow-hidden bg-gradient-to-br from-[#141f1a] via-dart-card to-[#1e1911] border border-emerald-500/30 rounded-3xl p-5 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+            <div>
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-dart-gold bg-dart-gold/10 px-2.5 py-1 rounded-full border border-dart-gold/20 mb-2">
+                <i class="fa-solid fa-flag-checkered"></i> Cél: Hungarian Darts Trophy Selejtező
+              </span>
+              <h2 class="text-xl font-extrabold text-white">Átlag célkitűzés: <span class="text-dart-green">75.0+</span></h2>
+            </div>
+            <div class="text-left sm:text-right">
+              <div class="text-xs text-zinc-400">Jelenlegi 3 nyilas átlagod</div>
+              <div id="dash-current-avg" class="text-3xl font-black text-white tabular-nums">0.00</div>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-3.5 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800 p-0.5">
+            <div id="dash-goal-bar" class="h-full rounded-full bg-gradient-to-r from-dart-red via-dart-gold to-dart-green transition-all duration-700" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-zinc-400 font-medium mt-1.5 tabular-nums">
+            <span>0</span>
+            <span>Kezdő (40)</span>
+            <span>Haladó (60)</span>
+            <span class="text-dart-gold font-bold">HDT Szint (75)</span>
+          </div>
+        </div>
+
+        <!-- Gyors Statisztika kártyák -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-xs text-zinc-400 font-medium mb-1">3 nyilas átlag</div>
+            <div id="kpi-avg" class="text-2xl font-black text-dart-green tabular-nums">0.00</div>
+          </div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-xs text-zinc-400 font-medium mb-1">Legmagasabb kiszálló</div>
+            <div id="kpi-high-co" class="text-2xl font-black text-dart-gold tabular-nums">0</div>
+          </div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-xs text-zinc-400 font-medium mb-1">180-asok száma</div>
+            <div id="kpi-180s" class="text-2xl font-black text-dart-red tabular-nums">0</div>
+          </div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-xs text-zinc-400 font-medium mb-1">Lejátszott legek</div>
+            <div id="kpi-legs" class="text-2xl font-black text-white tabular-nums">0</div>
+          </div>
+        </div>
+
+        <!-- Játékmódok -->
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-zinc-400 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-gamepad text-dart-green"></i> Játékmód kiválasztása
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- Online 1v1 -->
+            <button onclick="navigate('online')" class="btn-press text-left group bg-gradient-to-br from-emerald-950/50 to-dart-card hover:from-emerald-900/40 border border-emerald-500/30 rounded-2xl p-5 flex items-start gap-4">
+              <div class="w-12 h-12 shrink-0 rounded-xl bg-emerald-500/20 text-dart-green flex items-center justify-center text-xl">
+                <i class="fa-solid fa-globe"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="font-bold text-white text-base">Online 1v1 (Szoba kód)</h4>
+                  <span class="text-[10px] font-bold uppercase bg-emerald-500/20 text-dart-green px-2 py-0.5 rounded-full">Élő</span>
+                </div>
+                <p class="text-xs text-zinc-400 mt-1">Hozz létre egy 4 jegyű szobát és játssz barátaid ellen valós időben két eszközről.</p>
+              </div>
+            </button>
+
+            <!-- Bot elleni meccs -->
+            <button onclick="openBotSetup()" class="btn-press text-left group bg-gradient-to-br from-amber-950/40 to-dart-card hover:from-amber-900/30 border border-amber-500/30 rounded-2xl p-5 flex items-start gap-4">
+              <div class="w-12 h-12 shrink-0 rounded-xl bg-amber-500/20 text-dart-gold flex items-center justify-center text-xl">
+                <i class="fa-solid fa-robot"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-white text-base">Bot elleni meccs (501)</h4>
+                <p class="text-xs text-zinc-400 mt-1">Állítható erősségű ellenfél 40-es átlagtól egészen a 95+ PDC szintig.</p>
+              </div>
+            </button>
+
+            <!-- Offline 501 / 301 -->
+            <button onclick="openClassicSetup()" class="btn-press text-left group bg-dart-card hover:bg-dart-cardHover border border-dart-border rounded-2xl p-5 flex items-start gap-4">
+              <div class="w-12 h-12 shrink-0 rounded-xl bg-zinc-800 text-white flex items-center justify-center text-xl">
+                <i class="fa-solid fa-5"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-white text-base">501 / 301 Klasszikus</h4>
+                <p class="text-xs text-zinc-400 mt-1">Egyéni gyakorlás vagy helyi meccs élő kiszálló javaslatokkal.</p>
+              </div>
+            </button>
+
+            <!-- 121-es kiszálló tréning -->
+            <button onclick="start121Game()" class="btn-press text-left group bg-dart-card hover:bg-dart-cardHover border border-dart-border rounded-2xl p-5 flex items-start gap-4">
+              <div class="w-12 h-12 shrink-0 rounded-xl bg-red-500/20 text-dart-red flex items-center justify-center text-xl">
+                <i class="fa-solid fa-crosshairs"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-white text-base">121-es kiszálló tréning</h4>
+                <p class="text-xs text-zinc-400 mt-1">9 nyíl a kiszállóra. Siker esetén nő a cél (122, 123...).</p>
+              </div>
+            </button>
+
+            <!-- Óra / Around the Clock -->
+            <button onclick="startClockGame()" class="btn-press text-left group bg-dart-card hover:bg-dart-cardHover border border-dart-border rounded-2xl p-5 flex items-start gap-4 sm:col-span-2">
+              <div class="w-12 h-12 shrink-0 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-clock"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-white text-base">Óra (Around the Clock)</h4>
+                <p class="text-xs text-zinc-400 mt-1">Haladj végig 1-től 20-ig, majd a Bull-ig. Kövesd a szimpla, dupla, tripla találatokat és a pontossági százalékot.</p>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
+      <!-- 3. ONLINE 1v1 SZOBA NÉZET            -->
+      <!-- ==================================== -->
+      <section id="view-online" class="view-section space-y-5">
+        <div class="flex items-center gap-3 mb-2">
+          <button onclick="navigate('dashboard')" class="btn-press w-10 h-10 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <div>
+            <h2 class="text-xl font-extrabold text-white">Online 1v1 (501)</h2>
+            <p class="text-xs text-zinc-400">Valós idejű szoba kódos meccs</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Szoba létrehozása -->
+          <div class="bg-dart-card border border-dart-border rounded-3xl p-6">
+            <div class="w-12 h-12 rounded-2xl bg-dart-green/15 text-dart-green flex items-center justify-center text-xl mb-4">
+              <i class="fa-solid fa-plus"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-1">Új szoba létrehozása</h3>
+            <p class="text-xs text-zinc-400 mb-4">Generálunk egy 4 jegyű kódot, amit elküldhetsz a barátodnak.</p>
+            <div class="mb-4">
+              <label class="block text-xs text-zinc-400 mb-1.5">Meccs hossza (nyert legig)</label>
+              <select id="online-legs-select" class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm">
+                <option value="1">1 leg (Gyors meccs)</option>
+                <option value="3" selected>First to 3</option>
+                <option value="5">First to 5</option>
+                <option value="6">First to 6 (Selejtező)</option>
+              </select>
+            </div>
+            <button onclick="createOnlineRoom()" class="btn-press w-full py-3.5 rounded-xl bg-dart-green hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm">
+              Szoba létrehozása
+            </button>
+          </div>
+
+          <!-- Csatlakozás szobához -->
+          <div class="bg-dart-card border border-dart-border rounded-3xl p-6">
+            <div class="w-12 h-12 rounded-2xl bg-dart-gold/15 text-dart-gold flex items-center justify-center text-xl mb-4">
+              <i class="fa-solid fa-right-to-bracket"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-1">Csatlakozás szobához</h3>
+            <p class="text-xs text-zinc-400 mb-4">Add meg a kapott 4 jegyű szobakódot a belépéshez.</p>
+            <div class="mb-4">
+              <label class="block text-xs text-zinc-400 mb-1.5">Szobakód</label>
+              <input type="text" id="join-room-code" maxlength="4" inputmode="numeric" placeholder="pl. 4821" class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-center text-2xl font-black tracking-[0.4em] tabular-nums focus:outline-none focus:border-dart-gold" />
+            </div>
+            <button onclick="joinOnlineRoom()" class="btn-press w-full py-3.5 rounded-xl bg-dart-gold hover:bg-amber-400 text-zinc-950 font-extrabold text-sm">
+              Csatlakozás
+            </button>
+          </div>
+        </div>
+
+        <div id="online-waiting-box" class="hidden bg-emerald-950/30 border border-emerald-500/40 rounded-3xl p-6 text-center">
+          <p class="text-xs uppercase tracking-widest text-dart-green font-bold mb-2">Várakozás az ellenfélre...</p>
+          <div id="waiting-room-code" class="text-5xl font-black tracking-[0.3em] text-white tabular-nums mb-3">0000</div>
+          <p class="text-xs text-zinc-400 mb-4">Add meg ezt a kódot a másik eszközön a csatlakozáshoz.</p>
+          <button onclick="cancelOnlineRoom()" class="text-xs text-dart-red hover:underline font-semibold">Szoba bezárása</button>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
+      <!-- 4. BEÁLLÍTÁS NÉZETEK (Bot / Classic) -->
+      <!-- ==================================== -->
+      <section id="view-setup" class="view-section space-y-5">
+        <div class="flex items-center gap-3">
+          <button onclick="navigate('dashboard')" class="btn-press w-10 h-10 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <h2 id="setup-title" class="text-xl font-extrabold text-white">Beállítások</h2>
+        </div>
+
+        <div class="bg-dart-card border border-dart-border rounded-3xl p-6 space-y-6">
+          <!-- Classic pontszám választó -->
+          <div id="setup-score-group">
+            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Kezdő pontszám</label>
+            <div class="grid grid-cols-2 gap-3">
+              <button onclick="selectStartScore(501)" data-score="501" class="setup-score-btn btn-press py-3 rounded-xl font-black text-lg border border-dart-green bg-dart-green/15 text-dart-green">501</button>
+              <button onclick="selectStartScore(301)" data-score="301" class="setup-score-btn btn-press py-3 rounded-xl font-black text-lg border border-zinc-700 bg-zinc-900 text-zinc-300">301</button>
+            </div>
+          </div>
+
+          <!-- Bot erősség csúszka -->
+          <div id="setup-bot-group" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-zinc-400">Bot célátlaga (3 nyíl)</label>
+              <span id="bot-avg-display" class="text-2xl font-black text-dart-gold tabular-nums">75</span>
+            </div>
+            <input type="range" id="bot-avg-slider" min="35" max="100" value="75" oninput="updateBotSlider(this.value)" class="w-full" />
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              <button onclick="setBotPreset(40)" class="btn-press py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-semibold hover:border-dart-gold">Kezdő<br><span class="text-dart-gold">40+</span></button>
+              <button onclick="setBotPreset(55)" class="btn-press py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-semibold hover:border-dart-gold">Amatőr<br><span class="text-dart-gold">55+</span></button>
+              <button onclick="setBotPreset(65)" class="btn-press py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-semibold hover:border-dart-gold">Haladó<br><span class="text-dart-gold">65+</span></button>
+              <button onclick="setBotPreset(75)" class="btn-press py-2 rounded-lg bg-zinc-900 border border-amber-500/60 text-xs font-semibold hover:border-dart-gold">Selejtező<br><span class="text-dart-gold">75+</span></button>
+              <button onclick="setBotPreset(85)" class="btn-press py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-semibold hover:border-dart-gold">Profi<br><span class="text-dart-gold">85+</span></button>
+              <button onclick="setBotPreset(95)" class="btn-press py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-semibold hover:border-dart-gold">PDC<br><span class="text-dart-gold">95+</span></button>
+            </div>
+          </div>
+
+          <!-- Nyert legig -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Meccs hossza (First to)</label>
+            <div class="grid grid-cols-4 gap-2.5">
+              <button onclick="selectLegs(1)" data-legs="1" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">1</button>
+              <button onclick="selectLegs(3)" data-legs="3" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-dart-green bg-dart-green/15 text-dart-green">3</button>
+              <button onclick="selectLegs(5)" data-legs="5" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">5</button>
+              <button onclick="selectLegs(6)" data-legs="6" class="setup-legs-btn btn-press py-2.5 rounded-xl font-bold border border-zinc-700 bg-zinc-900 text-zinc-300">6</button>
+            </div>
+          </div>
+
+          <button onclick="launchConfiguredMatch()" class="btn-press w-full py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-zinc-950 font-black text-base shadow-lg shadow-emerald-500/20">
+            Meccs indítása
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
+      <!-- 5. MECCS / SZÁMOLÓGÉP NÉZET          -->
+      <!-- ==================================== -->
+      <section id="view-match" class="view-section space-y-3">
+        <!-- Felső sáv: mód + kilépés -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <button onclick="confirmExitMatch()" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div>
+              <div id="match-mode-label" class="text-xs font-bold uppercase tracking-wider text-dart-gold">501</div>
+              <div id="match-meta-label" class="text-[11px] text-zinc-400">First to 3</div>
+            </div>
+          </div>
+          <div id="match-turn-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-dart-green/20 text-dart-green border border-dart-green/30">
+            Te dobsz
+          </div>
+        </div>
+
+        <!-- Eredményjelző (Scoreboard) -->
+        <div id="scoreboard-grid" class="grid grid-cols-2 gap-3">
+          <!-- 1. játékos (Te) -->
+          <div id="p1-card" class="bg-dart-card border-2 border-dart-green rounded-2xl p-3.5 text-center transition">
+            <div class="flex items-center justify-center gap-1.5 mb-1">
+              <span id="p1-name" class="text-xs font-bold text-zinc-300 truncate">Te</span>
+              <span id="p1-legs" class="text-[10px] font-black bg-zinc-800 text-dart-green px-1.5 py-0.5 rounded tabular-nums">0</span>
+            </div>
+            <div id="p1-score" class="text-5xl font-black text-white tabular-nums leading-none my-1">501</div>
+            <div class="flex justify-center gap-3 text-[11px] text-zinc-400 mt-2 tabular-nums">
+              <span>Átl: <strong id="p1-avg" class="text-white">0.0</strong></span>
+              <span>F9: <strong id="p1-f9" class="text-white">0.0</strong></span>
+            </div>
+          </div>
+
+          <!-- 2. játékos (Bot / Online ellenfél) -->
+          <div id="p2-card" class="bg-dart-card border border-dart-border rounded-2xl p-3.5 text-center transition">
+            <div class="flex items-center justify-center gap-1.5 mb-1">
+              <span id="p2-name" class="text-xs font-bold text-zinc-400 truncate">Bot</span>
+              <span id="p2-legs" class="text-[10px] font-black bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded tabular-nums">0</span>
+            </div>
+            <div id="p2-score" class="text-5xl font-black text-zinc-300 tabular-nums leading-none my-1">501</div>
+            <div class="flex justify-center gap-3 text-[11px] text-zinc-400 mt-2 tabular-nums">
+              <span>Átl: <strong id="p2-avg" class="text-zinc-200">0.0</strong></span>
+              <span id="p2-last-wrap">Utolsó: <strong id="p2-last" class="text-dart-gold">-</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kiszálló segédlet sáv -->
+        <div id="checkout-hint-bar" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2 flex items-center justify-between">
+          <span class="text-xs font-bold text-dart-gold flex items-center gap-1.5">
+            <i class="fa-solid fa-lightbulb"></i> Kiszálló javaslat:
+          </span>
+          <span id="checkout-hint-text" class="text-sm font-black tracking-wide text-white">T20 D20</span>
+        </div>
+
+        <!-- Bevitt pont kijelző -->
+        <div class="bg-zinc-900 border border-dart-border rounded-2xl px-4 py-2.5 flex items-center justify-between">
+          <button onclick="undoLastThrow()" class="btn-press px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate-left"></i> Vissza
+          </button>
+          <div id="score-input-display" class="text-4xl font-black text-dart-green tabular-nums tracking-wider min-w-[90px] text-center">0</div>
+          <button onclick="clearInput()" class="btn-press px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-400">
+            Törlés
+          </button>
+        </div>
+
+        <!-- Gyors kör-jelzők (tripla nélküli kör, szektorhiba, kiszálló kísérlet) -->
+        <div class="flex flex-wrap gap-2 items-center justify-between bg-dart-card border border-dart-border rounded-2xl px-3 py-2">
+          <button id="toggle-triple-btn" onclick="toggleVisitFlag('hadTriple')" class="btn-press flex-1 min-w-[100px] py-1.5 px-2 rounded-xl text-[11px] font-bold border border-zinc-700 bg-zinc-900 text-zinc-400 flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-bolt"></i> <span>Volt tripla</span>
+          </button>
+          <button id="toggle-miss-btn" onclick="incrementVisitMiss()" class="btn-press flex-1 min-w-[110px] py-1.5 px-2 rounded-xl text-[11px] font-bold border border-zinc-700 bg-zinc-900 text-zinc-400 flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-triangle-exclamation text-dart-red"></i> Szektorhiba: <strong id="visit-miss-count" class="text-white">0</strong>
+          </button>
+          <button id="toggle-co-btn" onclick="toggleVisitFlag('coAttempt')" class="btn-press flex-1 min-w-[100px] py-1.5 px-2 rounded-xl text-[11px] font-bold border border-zinc-700 bg-zinc-900 text-zinc-400 flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-bullseye text-dart-gold"></i> <span>CO kísérlet</span>
+          </button>
+        </div>
+
+        <!-- Gyorsgombok (Preset dobások) -->
+        <div class="grid grid-cols-5 gap-1.5">
+          <button onclick="submitScore(26)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-zinc-500 text-sm font-bold text-zinc-300 tabular-nums">26</button>
+          <button onclick="submitScore(41)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-zinc-500 text-sm font-bold text-zinc-300 tabular-nums">41</button>
+          <button onclick="submitScore(45)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-zinc-500 text-sm font-bold text-zinc-300 tabular-nums">45</button>
+          <button onclick="submitScore(60)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-dart-green text-sm font-bold text-white tabular-nums">60</button>
+          <button onclick="submitScore(81)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-dart-green text-sm font-bold text-white tabular-nums">81</button>
+          <button onclick="submitScore(85)" class="btn-press py-2 rounded-xl bg-dart-card border border-dart-border hover:border-dart-green text-sm font-bold text-white tabular-nums">85</button>
+          <button onclick="submitScore(100)" class="btn-press py-2 rounded-xl bg-dart-card border border-emerald-500/40 text-sm font-extrabold text-dart-green tabular-nums">100</button>
+          <button onclick="submitScore(121)" class="btn-press py-2 rounded-xl bg-dart-card border border-emerald-500/40 text-sm font-extrabold text-dart-green tabular-nums">121</button>
+          <button onclick="submitScore(140)" class="btn-press py-2 rounded-xl bg-dart-card border border-amber-500/40 text-sm font-extrabold text-dart-gold tabular-nums">140</button>
+          <button onclick="submitScore(180)" class="btn-press py-2 rounded-xl bg-red-500/15 border border-red-500/50 text-sm font-black text-dart-red tabular-nums">180</button>
+        </div>
+
+        <!-- Numerikus billentyűzet -->
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="appendDigit('1')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">1</button>
+          <button onclick="appendDigit('2')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">2</button>
+          <button onclick="appendDigit('3')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">3</button>
+          <button onclick="appendDigit('4')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">4</button>
+          <button onclick="appendDigit('5')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">5</button>
+          <button onclick="appendDigit('6')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">6</button>
+          <button onclick="appendDigit('7')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">7</button>
+          <button onclick="appendDigit('8')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">8</button>
+          <button onclick="appendDigit('9')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">9</button>
+          <button onclick="submitScore(0)" class="btn-press h-14 rounded-2xl bg-zinc-900 border border-dart-border text-sm font-bold text-dart-red">0 / Bust</button>
+          <button onclick="appendDigit('0')" class="btn-press h-14 rounded-2xl bg-dart-card border border-dart-border hover:bg-dart-cardHover text-2xl font-bold text-white">0</button>
+          <button onclick="submitInput()" class="btn-press h-14 rounded-2xl bg-dart-green hover:bg-emerald-400 text-zinc-950 text-lg font-black flex items-center justify-center gap-1">
+            OK <i class="fa-solid fa-check"></i>
+          </button>
+        </div>
+
+        <!-- Körönkénti dobásnapló -->
+        <div class="bg-dart-card border border-dart-border rounded-2xl p-3">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-2">Dobásnapló (Legutóbbi körök)</div>
+          <div id="throw-history-log" class="flex gap-2 overflow-x-auto pb-1 text-xs tabular-nums">
+            <span class="text-zinc-600">Még nincs dobás ebben a legben.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
+      <!-- 6. ÓRA (AROUND THE CLOCK) NÉZET      -->
+      <!-- ==================================== -->
+      <section id="view-clock" class="view-section space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <button onclick="navigate('dashboard')" class="btn-press w-9 h-9 rounded-xl bg-dart-card border border-dart-border flex items-center justify-center text-zinc-300">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div>
+              <div class="text-sm font-bold text-white">Óra (Around the Clock)</div>
+              <div class="text-[11px] text-zinc-400">1-től 20-ig + Bull</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-zinc-400">Találati arány</div>
+            <div id="clock-accuracy" class="text-lg font-black text-dart-green tabular-nums">0%</div>
+          </div>
+        </div>
+
+        <div class="bg-dart-card border border-dart-border rounded-3xl p-8 text-center">
+          <div class="text-xs uppercase tracking-widest text-zinc-400 font-bold mb-2">Aktuális célpont</div>
+          <div id="clock-target" class="text-8xl font-black text-dart-gold tabular-nums leading-none my-4">1</div>
+          <div class="flex justify-center gap-6 text-xs text-zinc-400 mt-4 tabular-nums">
+            <span>Dobott nyilak: <strong id="clock-darts" class="text-white">0</strong></span>
+            <span>Haladás: <strong id="clock-progress" class="text-dart-green">0 / 21</strong></span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="recordClockThrow('miss')" class="btn-press py-5 rounded-2xl bg-zinc-900 border border-zinc-700 hover:border-dart-red text-dart-red font-extrabold text-base">
+            <i class="fa-solid fa-xmark mr-1"></i> Mellé
+          </button>
+          <button onclick="recordClockThrow('single')" class="btn-press py-5 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-dart-green font-extrabold text-base">
+            Szimpla (+1)
+          </button>
+          <button onclick="recordClockThrow('double')" class="btn-press py-5 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-dart-gold font-extrabold text-base">
+            Dupla (+2)
+          </button>
+          <button onclick="recordClockThrow('triple')" class="btn-press py-5 rounded-2xl bg-red-500/20 border border-red-500/40 text-dart-red font-extrabold text-base">
+            Tripla (+3)
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
+      <!-- 7. STATISZTIKÁK ÉS ELŐZMÉNYEK NÉZET  -->
+      <!-- ==================================== -->
+      <section id="view-stats" class="view-section space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-white">Statisztika & Előzmények</h2>
+            <p class="text-xs text-zinc-400">Részletes teljesítmény a fiókodhoz kötve • Cél: 75.0+ átlag</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="loadDemoStats()" class="btn-press px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-dart-gold text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Tesztadat betöltése
+            </button>
+            <button onclick="confirmResetStats()" class="btn-press px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/40 text-dart-red text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-trash"></i> Nullázás
+            </button>
+          </div>
+        </div>
+
+        <!-- Alap mutatók -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-[11px] text-zinc-400">Összesített 3 nyilas átlag</div>
+            <div id="stat-avg" class="text-2xl font-black text-dart-green tabular-nums mt-1">0.00</div>
+          </div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-[11px] text-zinc-400">First 9 átlag</div>
+            <div id="stat-f9" class="text-2xl font-black text-white tabular-nums mt-1">0.00</div>
+          </div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-[11px] text-zinc-400">Győzelmi arány (Win %)</div>
+            <div id="stat-win-pct" class="text-2xl font-black text-emerald-400 tabular-nums mt-1">0%</div>
+            <div id="stat-matches-meta" class="text-[10px] text-zinc-500 mt-0.5 tabular-nums">0 / 0 meccs</div>
+          </div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-[11px] text-zinc-400">Legjobb leg (nyíl)</div>
+            <div id="stat-best-leg" class="text-2xl font-black text-white tabular-nums mt-1">-</div>
+            <div id="stat-total-darts" class="text-[10px] text-zinc-500 mt-0.5 tabular-nums">0 nyíl összesen</div>
+          </div>
+        </div>
+
+        <!-- Kiszálló & Hibastatisztika -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-[11px] text-zinc-400">Legmagasabb kiszálló</div>
+            <div id="stat-high-co" class="text-2xl font-black text-dart-gold tabular-nums mt-1">0</div>
+          </div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-4">
+            <div class="text-[11px] text-zinc-400">Kiszálló % (Dupla %)</div>
+            <div id="stat-co-pct" class="text-2xl font-black text-dart-gold tabular-nums mt-1">0%</div>
+            <div id="stat-co-meta" class="text-[10px] text-zinc-500 mt-0.5 tabular-nums">0 / 0 kísérlet</div>
+          </div>
+          <div class="bg-dart-card border border-red-500/20 rounded-2xl p-4">
+            <div class="text-[11px] text-zinc-400">Tripla nélküli körök</div>
+            <div id="stat-no-triple" class="text-2xl font-black text-orange-400 tabular-nums mt-1">0</div>
+            <div id="stat-no-triple-pct" class="text-[10px] text-zinc-500 mt-0.5 tabular-nums">0% a körökből</div>
+          </div>
+          <div class="bg-dart-card border border-red-500/20 rounded-2xl p-4">
+            <div class="text-[11px] text-zinc-400">Szektorhiba / Bust</div>
+            <div id="stat-errors" class="text-2xl font-black text-dart-red tabular-nums mt-1">0 / 0</div>
+            <div class="text-[10px] text-zinc-500 mt-0.5">Mellédobás / Túldobás</div>
+          </div>
+        </div>
+
+        <!-- Ponteloszlás gyors sáv -->
+        <div class="bg-dart-card border border-dart-border rounded-2xl p-4 grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+          <div>
+            <div class="text-[10px] text-zinc-400 font-semibold">180</div>
+            <div id="stat-180" class="text-lg font-black text-dart-red tabular-nums">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-zinc-400 font-semibold">140+</div>
+            <div id="stat-140" class="text-lg font-black text-dart-gold tabular-nums">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-zinc-400 font-semibold">100+</div>
+            <div id="stat-100" class="text-lg font-black text-dart-green tabular-nums">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-zinc-400 font-semibold">60-99</div>
+            <div id="stat-60" class="text-lg font-black text-white tabular-nums">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-zinc-400 font-semibold">40-59</div>
+            <div id="stat-40" class="text-lg font-black text-zinc-300 tabular-nums">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-zinc-400 font-semibold">0-39</div>
+            <div id="stat-low" class="text-lg font-black text-zinc-500 tabular-nums">0</div>
+          </div>
+        </div>
+
+        <!-- Átlag fejlődés grafikon -->
+        <div class="bg-dart-card border border-dart-border rounded-3xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-bold text-white">3 nyilas átlag fejlődése</h3>
+            <span class="text-[11px] font-bold text-dart-gold">HDT cél: 75.0</span>
+          </div>
+          <div class="h-52 w-full">
+            <canvas id="avgChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Ponteloszlás & Kedvenc kiszállók grafikonok -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-dart-card border border-dart-border rounded-3xl p-5">
+            <h3 class="text-sm font-bold text-white mb-4">Ponteloszlás (Körök száma)</h3>
+            <div class="h-52 w-full">
+              <canvas id="distChart"></canvas>
+            </div>
+          </div>
+          <div class="bg-dart-card border border-dart-border rounded-3xl p-5">
+            <h3 class="text-sm font-bold text-white mb-4">Leggyakoribb kiszállók</h3>
+            <div class="h-52 w-full">
+              <canvas id="coChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Korábbi meccsek listája -->
+        <div class="bg-dart-card border border-dart-border rounded-3xl p-5">
+          <h3 class="text-sm font-bold text-white mb-3">Korábbi meccsek és edzések</h3>
+          <div id="match-history-list" class="space-y-2.5 text-sm">
+            <p class="text-zinc-500 text-xs">Még nincs rögzített meccs. Indíts egyet a Főmenüben vagy tölts be tesztadatot!</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================== -->
+      <!-- 8. PROFIL NÉZET                      -->
+      <!-- ==================================== -->
+      <section id="view-profile" class="view-section space-y-5">
+        <div class="bg-dart-card border border-dart-border rounded-3xl p-6 flex items-center gap-4">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-amber-500/20 border border-emerald-500/30 flex items-center justify-center text-3xl text-dart-green">
+            <i class="fa-solid fa-user-ninja"></i>
+          </div>
+          <div>
+            <h2 id="profile-name" class="text-xl font-extrabold text-white">Játékos</h2>
+            <p id="profile-status" class="text-xs text-zinc-400">Hungarian Darts Trophy felkészülő</p>
+          </div>
+        </div>
+
+        <div class="bg-dart-card border border-dart-border rounded-3xl p-6 space-y-4">
+          <h3 class="text-sm font-bold text-white">Adatkezelés & Szinkronizáció</h3>
+          <p class="text-xs text-zinc-400">A statisztikáid automatikusan mentődnek a fiókodba (vagy vendég módban erre az eszközre).</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="loadDemoStats(); navigate('stats');" class="btn-press py-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-dart-gold text-sm font-bold flex items-center justify-center gap-2">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Tesztadat betöltése
+            </button>
+            <button onclick="confirmResetStats()" class="btn-press py-3 rounded-xl bg-red-500/15 border border-red-500/40 text-dart-red text-sm font-bold flex items-center justify-center gap-2">
+              <i class="fa-solid fa-trash"></i> Összes statisztika nullázása
+            </button>
+          </div>
+          <button onclick="showLogoutConfirm()" class="btn-press w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-sm mt-2">
+            Kijelentkezés a fiókból
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- MOBIL ALSÓ NAVIGÁCIÓ -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-dart-card/95 backdrop-blur-md border-t border-dart-border px-2 py-2 flex justify-around">
+      <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-btn flex flex-col items-center gap-1 px-3 py-1 text-zinc-400">
+        <i class="fa-solid fa-house text-lg"></i>
+        <span class="text-[10px] font-semibold">Főmenü</span>
+      </button>
+      <button onclick="navigate('online')" data-nav="online" class="nav-btn flex flex-col items-center gap-1 px-3 py-1 text-zinc-400">
+        <i class="fa-solid fa-gamepad text-lg"></i>
+        <span class="text-[10px] font-semibold">Játék</span>
+      </button>
+      <button onclick="navigate('stats')" data-nav="stats" class="nav-btn flex flex-col items-center gap-1 px-3 py-1 text-zinc-400">
+        <i class="fa-solid fa-chart-line text-lg"></i>
+        <span class="text-[10px] font-semibold">Statisztika</span>
+      </button>
+      <button onclick="navigate('profile')" data-nav="profile" class="nav-btn flex flex-col items-center gap-1 px-3 py-1 text-zinc-400">
+        <i class="fa-solid fa-user text-lg"></i>
+        <span class="text-[10px] font-semibold">Profil</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- ALKALMAZÁS LOGIKA & FIREBASE INTEGRÁCIÓ    -->
+  <!-- ========================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth, signInAnonymously, signInWithCustomToken,
+      createUserWithEmailAndPassword, signInWithEmailAndPassword,
+      updateProfile, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc,
+      onSnapshot, collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- KISZÁLLÓ TÁBLÁZAT (170-től 2-ig kiemelt útvonalak) ---
+    const CHECKOUTS = {
+      170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull", 160: "T20 T20 D20",
+      158: "T20 T20 D19", 157: "T20 T19 D20", 156: "T20 T20 D18", 155: "T20 T19 D19", 154: "T20 T18 D20",
+      153: "T20 T19 D18", 152: "T20 T20 D16", 151: "T20 T17 D20", 150: "T20 T18 D18", 149: "T20 T19 D16",
+      148: "T20 T16 D20", 147: "T20 T17 D18", 146: "T20 T18 D16", 145: "T20 T15 D20", 144: "T20 T20 D12",
+      143: "T20 T17 D16", 142: "T20 T14 D20", 141: "T20 T19 D12", 140: "T20 T20 D10", 139: "T20 T13 D20",
+      138: "T20 T18 D12", 137: "T20 T19 D10", 136: "T20 T20 D8", 135: "Bull T15 D20", 134: "T20 T14 D16",
+      133: "T20 T19 D8", 132: "Bull Bull D16", 131: "T20 T13 D16", 130: "T20 20 Bull", 129: "T19 T16 D12",
+      128: "T18 T14 D16", 127: "T20 T17 D8", 126: "T19 T19 D6", 125: "25 T20 D20", 124: "T20 T16 D8",
+      123: "T19 T16 D9", 122: "T18 T20 D4", 121: "T20 T11 D14", 120: "T20 20 D20", 119: "T19 T12 D13",
+      118: "T20 18 D20", 117: "T20 17 D20", 116: "T20 16 D20", 115: "T20 15 D20", 114: "T20 14 D20",
+      113: "T20 13 D20", 112: "T20 12 D20", 111: "T20 19 D16", 110: "T20 18 D16", 109: "T20 17 D16",
+      108: "T20 16 D16", 107: "T19 18 D16", 106: "T20 14 D16", 105: "T20 13 D16", 104: "T18 18 D16",
+      103: "T20 11 D16", 102: "T20 10 D16", 101: "T17 18 D16", 100: "T20 D20", 99: "T19 10 D16",
+      98: "T20 D19", 97: "T19 D20", 96: "T20 D18", 95: "T19 D19", 94: "T18 D20", 93: "T19 D18",
+      92: "T20 D16", 91: "T17 D20", 90: "T20 D15", 89: "T19 D16", 88: "T20 D14", 87: "T17 D18",
+      86: "T18 D16", 85: "T15 D20", 84: "T20 D12", 83: "T17 D16", 82: "Bull D16", 81: "T19 D12",
+      80: "T20 D10", 79: "T13 D20", 78: "T18 D12", 77: "T19 D10", 76: "T20 D8", 75: "T17 D12",
+      74: "T14 D16", 73: "T19 D8", 72: "T16 D12", 71: "T13 D16", 70: "T18 D8", 69: "T19 D6",
+      68: "T20 D4", 67: "T17 D8", 66: "T10 D18", 65: "25 D20", 64: "T16 D8", 63: "T13 D12",
+      62: "T10 D16", 61: "25 D18", 60: "20 D20", 59: "19 D20", 58: "18 D20", 57: "17 D20",
+      56: "16 D20", 55: "15 D20", 54: "14 D20", 53: "13 D20", 52: "12 D20", 51: "19 D16",
+      50: "Bull", 49: "17 D16", 48: "16 D16", 47: "15 D16", 46: "14 D16", 45: "13 D16",
+      44: "12 D16", 43: "11 D16", 42: "10 D16", 41: "9 D16", 40: "D20", 38: "D19", 36: "D18",
+      34: "D17", 32: "D16", 30: "D15", 28: "D14", 26: "D13", 24: "D12", 22: "D11", 20: "D10",
+      18: "D9", 16: "D8", 14: "D7", 12: "D6", 10: "D5", 8: "D4", 6: "D3", 4: "D2", 2: "D1"
+    };
+
+    // --- GLOBÁLIS ÁLLAPOT ---
+    let db = null, auth = null, currentUser = null, cloudEnabled = false;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'hdt-road-app';
+
+    let userStats = {
+      totalPoints: 0, totalDarts: 0, f9Points: 0, f9Darts: 0,
+      highCheckout: 0, tons100: 0, tons140: 0, tons180: 0,
+      scores60: 0, scores40: 0, scoresLow: 0,
+      totalVisits: 0, noTripleRounds: 0, sectorMisses: 0, busts: 0,
+      matchesPlayed: 0, matchesWon: 0,
+      legsPlayed: 0, legsWon: 0, bestLegDarts: null,
+      coAttempts: 0, coHits: 0,
+      favoriteCheckouts: {}, // pl. { "D20": 5, "D16": 3 }
+      history: []
+    };
+
+    let visitFlags = { hadTriple: false, misses: 0, coAttempt: false };
+    let distChartInstance = null;
+    let coChartInstance = null;
+
+    let authMode = 'login';
+    let setupConfig = { mode: 'classic', startScore: 501, legsToWin: 3, botAvg: 75 };
+    let currentMatch = null;
+    let inputBuffer = '';
+    let pendingCheckout = null;
+    let onlineRoomCode = null;
+    let roomUnsubscribe = null;
+    let clockState = { targetIdx: 0, darts: 0, hits: 0 };
+    let avgChartInstance = null;
+
+    // --- FIREBASE INICIALIZÁLÁS ---
+    async function initFirebase() {
+      const statusEl = document.getElementById('cloud-status-auth');
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const config = JSON.parse(__firebase_config);
+          const app = initializeApp(config);
+          auth = getAuth(app);
+          db = getFirestore(app);
+          cloudEnabled = true;
+
+          onAuthStateChanged(auth, async (user) => {
+            if (user) {
+              currentUser = {
+                uid: user.uid,
+                name: user.displayName || (user.email ? user.email.split('@')[0] : 'Vendég Játékos')
+              };
+              await loadUserStats();
+              enterApp();
+            }
+          });
+
+          if (statusEl) {
+            statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-dart-green inline-block"></span> Felhőszinkron és Online 1v1 aktív';
+          }
+        } else {
+          throw new Error('No firebase config');
+        }
+      } catch (e) {
+        cloudEnabled = false;
+        if (statusEl) {
+          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-dart-gold inline-block"></span> Lokális mód aktív (offline használatra kész)';
+        }
+      }
+    }
+
+    // --- ADATMENTÉS / BETÖLTÉS ---
+    async function loadUserStats() {
+      if (!cloudEnabled || !auth?.currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'profile', 'stats');
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          userStats = { ...userStats, ...snap.data() };
+        }
+      } catch (err) {
+        console.warn('Stat betöltési hiba:', err);
+      }
+    }
+
+    async function saveUserStats() {
+      if (!cloudEnabled || !auth?.currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'profile', 'stats');
+        await setDoc(ref, userStats, { merge: true });
+      } catch (err) {
+        console.warn('Stat mentési hiba:', err);
+      }
+    }
+
+    // --- BEJELENTKEZÉS ---
+    window.switchAuthTab = (mode) => {
+      authMode = mode;
+      const isReg = mode === 'register';
+      document.getElementById('field-name').classList.toggle('hidden', !isReg);
+      document.getElementById('auth-submit-btn').textContent = isReg ? 'Fiók létrehozása' : 'Belépés';
+      document.getElementById('tab-login').className = `flex-1 py-2 text-sm font-semibold rounded-lg transition ${!isReg ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('tab-register').className = `flex-1 py-2 text-sm font-semibold rounded-lg transition ${isReg ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'}`;
+    };
+
+    window.handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
+
+      if (!cloudEnabled) {
+        currentUser = { uid: 'local-' + Date.now(), name };
+        toast('Bejelentkezve lokális módban!', 'success');
+        enterApp();
+        return;
+      }
+
+      try {
+        if (authMode === 'register') {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          await updateProfile(cred.user, { displayName: name });
+          currentUser = { uid: cred.user.uid, name };
+          toast('Sikeres regisztráció!', 'success');
+        } else {
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          currentUser = { uid: cred.user.uid, name: cred.user.displayName || email.split('@')[0] };
+          toast('Sikeres belépés!', 'success');
+        }
+        await loadUserStats();
+        enterApp();
+      } catch (err) {
+        toast('Hiba: ' + (err.message || 'Sikertelen belépés'), 'error');
+      }
+    };
+
+    window.handleGuestLogin = async () => {
+      if (cloudEnabled && auth) {
+        try {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          currentUser = { uid: auth.currentUser.uid, name: 'Vendég Játékos' };
+          await loadUserStats();
+        } catch (err) {
+          currentUser = { uid: 'guest-local', name: 'Vendég Játékos' };
+        }
+      } else {
+        currentUser = { uid: 'guest-local', name: 'Vendég Játékos' };
+      }
+      toast('Üdv a táblánál, Vendég!', 'success');
+      enterApp();
+    };
+
+    function enterApp() {
+      document.getElementById('view-auth').classList.remove('active');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('header-player-name').textContent = currentUser?.name || 'Játékos';
+      navigate('dashboard');
+    }
+
+    window.showLogoutConfirm = () => {
+      openModal(
+        'Kijelentkezés',
+        'Biztosan ki szeretnél jelentkezni a profilodból?',
+        [
+          { label: 'Mégse', class: 'flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-semibold text-sm', onClick: closeModal },
+          {
+            label: 'Kilépés', class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm',
+            onClick: async () => {
+              closeModal();
+              if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+              if (cloudEnabled && auth) await signOut(auth).catch(() => {});
+              currentUser = null;
+              document.getElementById('app-shell').classList.add('hidden');
+              document.getElementById('view-auth').classList.add('active');
+            }
+          }
+        ]
+      );
+    };
+
+    // --- NAVIGÁCIÓ ---
+    window.navigate = (viewId) => {
+      document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById('view-' + viewId);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === viewId;
+        btn.classList.toggle('text-dart-green', active);
+        btn.classList.toggle('bg-zinc-800/70', active && btn.closest('header'));
+        btn.classList.toggle('text-zinc-400', !active);
+      });
+
+      if (viewId === 'dashboard') updateDashboardUI();
+      if (viewId === 'stats') updateStatsUI();
+      if (viewId === 'profile') {
+        document.getElementById('profile-name').textContent = currentUser?.name || 'Játékos';
+        document.getElementById('profile-status').textContent = cloudEnabled ? 'Felhőfiók szinkronizálva' : 'Vendég / Lokális profil';
+      }
+    };
+    window.submitScore = (score) => {
+      if (!currentMatch || currentMatch.turn !== 'p1') return;
+      if (score < 0 || score > 180 || [179, 178, 176, 175, 173, 172, 169, 166, 163].includes(score)) {
+        toast('Érvénytelen dobott pontszám!', 'error');
+        return;
+      }
+
+      const rem = currentMatch.p1.score - score;
+      if (rem < 0 || rem === 1) {
+        userStats.busts++;
+        toast('BUST! Túldobás rögzítve.', 'error');
+        applyMyThrow(0, 3, false);
+        return;
+      }
+
+      if (rem === 0) {
+        pendingCheckout = score;
+        document.getElementById('checkout-modal-desc').textContent = `Szép kiszálló (${score})! Hányadik nyíllal dobtad meg?`;
+        document.getElementById('checkout-modal').classList.remove('hidden');
+        document.getElementById('checkout-modal').classList.add('flex');
+        return;
+      }
+
+      applyMyThrow(score, 3, false);
+    };
+
+    window.toggleVisitFlag = (flag) => {
+      visitFlags[flag] = !visitFlags[flag];
+      renderVisitFlags();
+    };
+
+    window.incrementVisitMiss = () => {
+      visitFlags.misses = (visitFlags.misses + 1) % 4;
+      renderVisitFlags();
+    };
+
+    function resetVisitFlags() {
+      visitFlags = { hadTriple: false, misses: 0, coAttempt: false };
+      renderVisitFlags();
+    }
+
+    function renderVisitFlags() {
+      const tBtn = document.getElementById('toggle-triple-btn');
+      const cBtn = document.getElementById('toggle-co-btn');
+      const mEl = document.getElementById('visit-miss-count');
+      if (tBtn) tBtn.className = `btn-press flex-1 min-w-[100px] py-1.5 px-2 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1.5 ${visitFlags.hadTriple ? 'border-dart-green bg-dart-green/20 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-400'}`;
+      if (cBtn) cBtn.className = `btn-press flex-1 min-w-[100px] py-1.5 px-2 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1.5 ${visitFlags.coAttempt ? 'border-dart-gold bg-dart-gold/20 text-dart-gold' : 'border-zinc-700 bg-zinc-900 text-zinc-400'}`;
+      if (mEl) mEl.textContent = visitFlags.misses;
+    }
+
+    window.confirmCheckoutDarts = (dartsUsed) => {
+      const score = pendingCheckout;
+      pendingCheckout = null;
+      closeCheckoutModal();
+      if (score !== null) {
+        applyMyThrow(score, dartsUsed, true);
+      }
+    };
+
+    window.closeCheckoutModal = () => {
+      pendingCheckout = null;
+      document.getElementById('checkout-modal').classList.add('hidden');
+      document.getElementById('checkout-modal').classList.remove('flex');
+    };
+
+    async function applyMyThrow(score, dartsUsed, isCheckout) {
+      if (!currentMatch) return;
+      const m = currentMatch;
+      const p1 = m.p1;
+
+      p1.score -= score;
+      p1.points += score;
+      p1.darts += dartsUsed;
+      p1.legDarts += dartsUsed;
+      p1.throws.push(score);
+
+      // Globális statisztika frissítés
+      userStats.totalPoints += score;
+      userStats.totalDarts += dartsUsed;
+      userStats.totalVisits++;
+      if (!visitFlags.hadTriple && score < 100) {
+        userStats.noTripleRounds++;
+      }
+      userStats.sectorMisses += visitFlags.misses;
+      if (visitFlags.coAttempt && !isCheckout) {
+        userStats.coAttempts++;
+      }
+
+      if (p1.legDarts <= 9) {
+        userStats.f9Points += score;
+        userStats.f9Darts += dartsUsed;
+      }
+      if (score === 180) { userStats.tons180++; toast('180! ÓRIÁSI DOBÁS! 🔥', 'success'); }
+      else if (score >= 140) userStats.tons140++;
+      else if (score >= 100) userStats.tons100++;
+      else if (score >= 60) userStats.scores60++;
+      else if (score >= 40) userStats.scores40++;
+      else userStats.scoresLow++;
+
+      if (isCheckout) {
+        userStats.legsPlayed++;
+        userStats.legsWon++;
+        userStats.coAttempts++;
+        userStats.coHits++;
+        if (score > userStats.highCheckout) userStats.highCheckout = score;
+        if (!userStats.bestLegDarts || p1.legDarts < userStats.bestLegDarts) {
+          userStats.bestLegDarts = p1.legDarts;
+        }
+        // Kedvenc kiszálló dupla azonosítása
+        const hint = CHECKOUTS[score];
+        const finalDouble = hint ? hint.split(' ').pop() : `D${Math.round(score / 2)}`;
+        userStats.favoriteCheckouts[finalDouble] = (userStats.favoriteCheckouts[finalDouble] || 0) + 1;
+        p1.legs++;
+      }
+      resetVisitFlags();
+
+      if (m.mode === '121') {
+        if (isCheckout) {
+          m.target121++;
+          toast(`Megvan! Következő cél: ${m.target121}`, 'success');
+          resetLeg(m.target121);
+        } else if (p1.legDarts >= 9) {
+          toast(`Sajnos nem lett meg a ${m.target121}. Újra!`, 'error');
+          resetLeg(m.target121);
+        }
+        await saveUserStats();
+        renderMatchUI();
+        return;
+      }
+
+      if (isCheckout) {
+        if (m.legsToWin && p1.legs >= m.legsToWin) {
+          await finishMatch(true);
+          return;
+        }
+        resetLeg(m.startScore);
+      }
+
+      if (m.mode === 'online' && onlineRoomCode) {
+        await pushOnlineMove(score, isCheckout);
+      } else if (m.mode === 'bot' && !isCheckout) {
+        m.turn = 'p2';
+        renderMatchUI();
+        setTimeout(botThrowTurn, 650);
+        return;
+      }
+
+      await saveUserStats();
+      renderMatchUI();
+    }
+
+    window.undoLastThrow = () => {
+      if (!currentMatch || currentMatch.p1.throws.length === 0) return;
+      const last = currentMatch.p1.throws.pop();
+      currentMatch.p1.score += last;
+      currentMatch.p1.points -= last;
+      currentMatch.p1.darts = Math.max(0, currentMatch.p1.darts - 3);
+      currentMatch.p1.legDarts = Math.max(0, currentMatch.p1.legDarts - 3);
+      userStats.totalPoints = Math.max(0, userStats.totalPoints - last);
+      userStats.totalDarts = Math.max(0, userStats.totalDarts - 3);
+      renderMatchUI();
+      toast('Utolsó dobás visszavonva', 'info');
+    };
+
+    function resetLeg(score) {
+      currentMatch.p1.score = score;
+      currentMatch.p1.legDarts = 0;
+      currentMatch.p1.throws = [];
+      currentMatch.p2.score = score;
+      currentMatch.p2.lastThrow = '-';
+      currentMatch.turn = 'p1';
+    }
+
+    // --- BOT DOBÁS LOGIKA ---
+    function botThrowTurn() {
+      if (!currentMatch || currentMatch.mode !== 'bot') return;
+      const m = currentMatch;
+      const rem = m.p2.score;
+      let throwScore = 0;
+
+      // Reális dobásgenerálás a kiválasztott átlag körül
+      if (rem <= 170 && CHECKOUTS[rem]) {
+        const coChance = Math.min(0.65, (m.botAvg / 140));
+        if (Math.random() < coChance && rem <= 120) {
+          throwScore = rem;
+        } else {
+          throwScore = Math.max(20, Math.min(rem - 2, Math.round(rem * (0.4 + Math.random() * 0.45))));
+        }
+      } else {
+        const variance = (Math.random() - 0.5) * 44;
+        throwScore = Math.round(Math.max(11, Math.min(180, m.botAvg + variance)));
+      }
+
+      if (m.p2.score - throwScore < 0 || m.p2.score - throwScore === 1) throwScore = 0;
+
+      m.p2.score -= throwScore;
+      m.p2.points += throwScore;
+      m.p2.darts += 3;
+      m.p2.lastThrow = throwScore;
+
+      if (m.p2.score === 0) {
+        m.p2.legs++;
+        userStats.legsPlayed++;
+        toast(`A Bot kiszállt (${throwScore})!`, 'error');
+        if (m.p2.legs >= m.legsToWin) {
+          finishMatch(false);
+          return;
+        }
+        resetLeg(m.startScore);
+      } else {
+        m.turn = 'p1';
+      }
+      renderMatchUI();
+    }
+
+    async function finishMatch(won) {
+      const m = currentMatch;
+      const avg = m.p1.darts > 0 ? Number(((m.p1.points / m.p1.darts) * 3).toFixed(2)) : 0;
+      userStats.matchesPlayed++;
+      if (won) userStats.matchesWon++;
+      userStats.history.unshift({
+        date: new Date().toLocaleDateString('hu-HU'),
+        mode: m.mode === 'bot' ? `Bot (${m.botAvg})` : m.mode === 'online' ? 'Online 1v1' : `${m.startScore}`,
+        result: `${m.p1.legs} - ${m.p2.legs}`,
+        won, avg
+      });
+      if (userStats.history.length > 30) userStats.history.pop();
+      await saveUserStats();
+
+      openModal(
+        won ? 'GYŐZELEM! 🏆' : 'Meccs vége',
+        `Eredmény: ${m.p1.legs} - ${m.p2.legs} • Átlagod: ${avg.toFixed(2)}`,
+        [{ label: 'Főmenü', class: 'w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm', onClick: () => { closeModal(); navigate('dashboard'); } }]
+      );
+    }
+
+    window.confirmExitMatch = () => {
+      openModal(
+        'Kilépés a meccsből',
+        'Biztosan vissza akarsz térni a főmenübe?',
+        [
+          { label: 'Maradok', class: 'flex-1 py-2.5 rounded-xl bg-zinc-800 text-white font-semibold text-sm', onClick: closeModal },
+          { label: 'Kilépés', class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm', onClick: () => { closeModal(); if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; } navigate('dashboard'); } }
+        ]
+      );
+    };
+
+    // --- ONLINE 1v1 (FIRESTORE SZOBÁK) ---
+    window.createOnlineRoom = async () => {
+      if (!cloudEnabled || !db || !auth?.currentUser) {
+        toast('Az Online 1v1-hez felhőkapcsolat szükséges.', 'error');
+        return;
+      }
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const legsToWin = Number(document.getElementById('online-legs-select').value);
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
+
+      await setDoc(roomRef, {
+        code, status: 'waiting', legsToWin, startScore: 501,
+        hostUid: auth.currentUser.uid, hostName: currentUser.name, hostScore: 501, hostLegs: 0, hostLast: '-',
+        guestUid: null, guestName: null, guestScore: 501, guestLegs: 0, guestLast: '-',
+        turnUid: auth.currentUser.uid
+      });
+
+      onlineRoomCode = code;
+      document.getElementById('waiting-room-code').textContent = code;
+      document.getElementById('online-waiting-box').classList.remove('hidden');
+
+      roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (data.status === 'playing' && (!currentMatch || currentMatch.roomCode !== code)) {
+          document.getElementById('online-waiting-box').classList.add('hidden');
+          startMatch({ mode: 'online', startScore: 501, legsToWin: data.legsToWin, opponentName: data.guestName || 'Ellenfél', roomCode: code, isHost: true });
+        } else if (data.status === 'playing' && currentMatch?.roomCode === code) {
+          syncOnlineState(data, true);
+        }
+      }, () => {});
+    };
+
+    window.joinOnlineRoom = async () => {
+      if (!cloudEnabled || !db || !auth?.currentUser) {
+        toast('Az Online 1v1-hez felhőkapcsolat szükséges.', 'error');
+        return;
+      }
+      const code = document.getElementById('join-room-code').value.trim();
+      if (code.length !== 4) { toast('Adj meg egy 4 jegyű kódot!', 'error'); return; }
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) { toast('Nem található ilyen szoba!', 'error'); return; }
+
+      await updateDoc(roomRef, {
+        guestUid: auth.currentUser.uid, guestName: currentUser.name, status: 'playing'
+      });
+
+      onlineRoomCode = code;
+      const data = snap.data();
+      startMatch({ mode: 'online', startScore: 501, legsToWin: data.legsToWin, opponentName: data.hostName || 'Ellenfél', roomCode: code, isHost: false });
+
+      roomUnsubscribe = onSnapshot(roomRef, (s) => {
+        if (s.exists()) syncOnlineState(s.data(), false);
+      }, () => {});
+    };
+
+    function syncOnlineState(data, isHost) {
+      if (!currentMatch) return;
+      currentMatch.p1.score = isHost ? data.hostScore : data.guestScore;
+      currentMatch.p1.legs = isHost ? data.hostLegs : data.guestLegs;
+      currentMatch.p2.score = isHost ? data.guestScore : data.hostScore;
+      currentMatch.p2.legs = isHost ? data.guestLegs : data.hostLegs;
+      currentMatch.p2.lastThrow = isHost ? data.guestLast : data.hostLast;
+      currentMatch.turn = data.turnUid === auth.currentUser.uid ? 'p1' : 'p2';
+      renderMatchUI();
+    }
+
+    async function pushOnlineMove(score, isCheckout) {
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', onlineRoomCode);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) return;
+      const d = snap.data();
+      const isHost = currentMatch.isHost;
+      const nextTurn = isHost ? d.guestUid : d.hostUid;
+
+      if (isCheckout) {
+        await updateDoc(roomRef, {
+          hostScore: 501, guestScore: 501,
+          hostLegs: isHost ? d.hostLegs + 1 : d.hostLegs,
+          guestLegs: !isHost ? d.guestLegs + 1 : d.guestLegs,
+          turnUid: nextTurn
+        });
+      } else {
+        await updateDoc(roomRef, {
+          [isHost ? 'hostScore' : 'guestScore']: currentMatch.p1.score,
+          [isHost ? 'hostLast' : 'guestLast']: score,
+          turnUid: nextTurn
+        });
+      }
+    }
+
+    window.cancelOnlineRoom = async () => {
+      if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+      if (onlineRoomCode && db) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', onlineRoomCode)).catch(() => {});
+      }
+      onlineRoomCode = null;
+      document.getElementById('online-waiting-box').classList.add('hidden');
+    };
+
+    // --- ÓRA (AROUND THE CLOCK) ---
+    const CLOCK_TARGETS = [...Array.from({ length: 20 }, (_, i) => String(i + 1)), 'BULL'];
+
+    window.startClockGame = () => {
+      clockState = { targetIdx: 0, darts: 0, hits: 0 };
+      renderClockUI();
+      navigate('clock');
+    };
+
+    window.recordClockThrow = (type) => {
+      clockState.darts++;
+      if (type !== 'miss') {
+        clockState.hits++;
+        const step = type === 'single' ? 1 : type === 'double' ? 2 : 3;
+        clockState.targetIdx = Math.min(CLOCK_TARGETS.length, clockState.targetIdx + step);
+      }
+
+      if (clockState.targetIdx >= CLOCK_TARGETS.length) {
+        const pct = Math.round((clockState.hits / clockState.darts) * 100);
+        openModal(
+          'Óra teljesítve! 🎯',
+          `${clockState.darts} nyílból fejezted be • Találati arány: ${pct}%`,
+          [{ label: 'Főmenü', class: 'w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm', onClick: () => { closeModal(); navigate('dashboard'); } }]
+        );
+        return;
+      }
+      renderClockUI();
+    };
+
+    function renderClockUI() {
+      document.getElementById('clock-target').textContent = CLOCK_TARGETS[clockState.targetIdx] || 'KÉSZ';
+      document.getElementById('clock-darts').textContent = clockState.darts;
+      document.getElementById('clock-progress').textContent = `${clockState.targetIdx} / ${CLOCK_TARGETS.length}`;
+      const acc = clockState.darts > 0 ? Math.round((clockState.hits / clockState.darts) * 100) : 0;
+      document.getElementById('clock-accuracy').textContent = `${acc}%`;
+    }
+
+    // --- STATISZTIKÁK & GRAFIKON ---
+    function updateStatsUI() {
+      const avg = userStats.totalDarts > 0 ? (userStats.totalPoints / userStats.totalDarts) * 3 : 0;
+      const f9 = userStats.f9Darts > 0 ? (userStats.f9Points / userStats.f9Darts) * 3 : 0;
+      const coPct = userStats.coAttempts > 0 ? Math.round((userStats.coHits / userStats.coAttempts) * 100) : 0;
+      const winPct = userStats.matchesPlayed > 0 ? Math.round((userStats.matchesWon / userStats.matchesPlayed) * 100) : 0;
+      const noTriplePct = userStats.totalVisits > 0 ? Math.round((userStats.noTripleRounds / userStats.totalVisits) * 100) : 0;
+
+      document.getElementById('stat-avg').textContent = avg.toFixed(2);
+      document.getElementById('stat-f9').textContent = f9.toFixed(2);
+      document.getElementById('stat-win-pct').textContent = `${winPct}%`;
+      document.getElementById('stat-matches-meta').textContent = `${userStats.matchesWon} / ${userStats.matchesPlayed} meccs`;
+      document.getElementById('stat-best-leg').textContent = userStats.bestLegDarts || '-';
+      document.getElementById('stat-total-darts').textContent = `${userStats.totalDarts} nyíl összesen`;
+
+      document.getElementById('stat-high-co').textContent = userStats.highCheckout;
+      document.getElementById('stat-co-pct').textContent = `${coPct}%`;
+      document.getElementById('stat-co-meta').textContent = `${userStats.coHits} / ${userStats.coAttempts} kísérlet`;
+      document.getElementById('stat-no-triple').textContent = userStats.noTripleRounds;
+      document.getElementById('stat-no-triple-pct').textContent = `${noTriplePct}% a körökből`;
+      document.getElementById('stat-errors').textContent = `${userStats.sectorMisses} / ${userStats.busts}`;
+
+      document.getElementById('stat-180').textContent = userStats.tons180;
+      document.getElementById('stat-140').textContent = userStats.tons140;
+      document.getElementById('stat-100').textContent = userStats.tons100;
+      document.getElementById('stat-60').textContent = userStats.scores60;
+      document.getElementById('stat-40').textContent = userStats.scores40;
+      document.getElementById('stat-low').textContent = userStats.scoresLow;
+
+      // Előzmények lista
+      const listEl = document.getElementById('match-history-list');
+      if (!userStats.history || userStats.history.length === 0) {
+        listEl.innerHTML = '<p class="text-zinc-500 text-xs">Még nincs rögzített meccs. Indíts egyet a Főmenüben vagy tölts be tesztadatot!</p>';
+      } else {
+        listEl.innerHTML = userStats.history.map(h => `
+          <div class="flex items-center justify-between bg-zinc-900/70 border border-zinc-800 rounded-xl px-4 py-3">
+            <div>
+              <div class="font-bold text-white text-xs">${h.mode} <span class="text-zinc-500 font-normal ml-1">${h.date}</span></div>
+              <div class="text-[11px] text-zinc-400">Átlag: <strong class="text-dart-green tabular-nums">${h.avg}</strong></div>
+            </div>
+            <div class="text-right">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-black tabular-nums ${h.won ? 'bg-dart-green/20 text-dart-green' : 'bg-dart-red/20 text-dart-red'}">${h.result}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // 1. Chart.js: Átlag fejlődés
+      const ctx = document.getElementById('avgChart');
+      if (ctx) {
+        const reversed = [...(userStats.history || [])].reverse();
+        const labels = reversed.length ? reversed.map((_, i) => `#${i + 1}`) : ['#1', '#2', '#3'];
+        const dataPts = reversed.length ? reversed.map(h => h.avg) : [avg, avg, avg];
+
+        if (avgChartInstance) avgChartInstance.destroy();
+        avgChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              { label: '3 nyilas átlag', data: dataPts, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.15)', fill: true, tension: 0.35, borderWidth: 3, pointRadius: 4 },
+              { label: 'HDT cél (75)', data: labels.map(() => 75), borderColor: '#f59e0b', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#a1a1aa', font: { size: 11 } } } },
+            scales: {
+              y: { min: 0, max: 110, grid: { color: '#27272a' }, ticks: { color: '#71717a' } },
+              x: { grid: { display: false }, ticks: { color: '#71717a' } }
+            }
+          }
+        });
+      }
+
+      // 2. Chart.js: Ponteloszlás
+      const distCtx = document.getElementById('distChart');
+      if (distCtx) {
+        if (distChartInstance) distChartInstance.destroy();
+        distChartInstance = new Chart(distCtx, {
+          type: 'bar',
+          data: {
+            labels: ['0-39', '40-59', '60-99', '100-139', '140-179', '180'],
+            datasets: [{
+              label: 'Körök száma',
+              data: [userStats.scoresLow, userStats.scores40, userStats.scores60, userStats.tons100, userStats.tons140, userStats.tons180],
+              backgroundColor: ['#52525b', '#71717a', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { grid: { color: '#27272a' }, ticks: { color: '#71717a', precision: 0 } },
+              x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      // 3. Chart.js: Leggyakoribb kiszállók
+      const coCtx = document.getElementById('coChart');
+      if (coCtx) {
+        const entries = Object.entries(userStats.favoriteCheckouts || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        const coLabels = entries.length ? entries.map(e => e[0]) : ['Nincs még adat'];
+        const coVals = entries.length ? entries.map(e => e[1]) : [0];
+        if (coChartInstance) coChartInstance.destroy();
+        coChartInstance = new Chart(coCtx, {
+          type: 'bar',
+          data: {
+            labels: coLabels,
+            datasets: [{
+              label: 'Sikeres kiszállók',
+              data: coVals,
+              backgroundColor: '#f59e0b',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: '#27272a' }, ticks: { color: '#71717a', precision: 0 } },
+              y: { grid: { display: false }, ticks: { color: '#f4f4f5', font: { weight: 'bold' } } }
+            }
+          }
+        });
+      }
+    }
+
+    // --- TESZTADAT & NULLÁZÁS ---
+    window.loadDemoStats = async () => {
+      userStats = {
+        totalPoints: 34250, totalDarts: 1470, f9Points: 8900, f9Darts: 342,
+        highCheckout: 148, tons100: 42, tons140: 14, tons180: 4,
+        scores60: 118, scores40: 165, scoresLow: 82,
+        totalVisits: 425, noTripleRounds: 247, sectorMisses: 31, busts: 12,
+        matchesPlayed: 14, matchesWon: 9,
+        legsPlayed: 62, legsWon: 38, bestLegDarts: 14,
+        coAttempts: 98, coHits: 38,
+        favoriteCheckouts: { D20: 11, D16: 9, D8: 6, D10: 5, D12: 4, Bull: 3 },
+        history: [
+          { date: '2026. 12. 28.', mode: 'Bot (75)', result: '5 - 3', won: true, avg: 76.4 },
+          { date: '2026. 12. 26.', mode: 'Online 1v1', result: '3 - 2', won: true, avg: 72.1 },
+          { date: '2026. 12. 24.', mode: 'Bot (70)', result: '2 - 3', won: false, avg: 68.5 },
+          { date: '2026. 12. 21.', mode: '501', result: '3 - 0', won: true, avg: 74.2 },
+          { date: '2026. 12. 18.', mode: 'Bot (65)', result: '5 - 2', won: true, avg: 64.9 },
+          { date: '2026. 12. 15.', mode: 'Bot (65)', result: '1 - 3', won: false, avg: 59.8 }
+        ]
+      };
+      await saveUserStats();
+      updateStatsUI();
+      updateDashboardUI();
+      toast('Tesztstatisztikák betöltve!', 'success');
+    };
+
+    window.confirmResetStats = () => {
+      openModal(
+        'Statisztika nullázása',
+        'Biztosan törölni szeretnéd az összes eddigi meccs- és dobásstatisztikádat?',
+        [
+          { label: 'Mégse', class: 'flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-semibold text-sm', onClick: closeModal },
+          {
+            label: 'Nullázás', class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm',
+            onClick: async () => {
+              closeModal();
+              userStats = {
+                totalPoints: 0, totalDarts: 0, f9Points: 0, f9Darts: 0,
+                highCheckout: 0, tons100: 0, tons140: 0, tons180: 0,
+                scores60: 0, scores40: 0, scoresLow: 0,
+                totalVisits: 0, noTripleRounds: 0, sectorMisses: 0, busts: 0,
+                matchesPlayed: 0, matchesWon: 0,
+                legsPlayed: 0, legsWon: 0, bestLegDarts: null,
+                coAttempts: 0, coHits: 0, favoriteCheckouts: {}, history: []
+              };
+              await saveUserStats();
+              updateStatsUI();
+              updateDashboardUI();
+              toast('Statisztikák sikeresen nullázva.', 'info');
+            }
+          }
+        ]
+      );
+    };
+
+    // --- UI & MECCS SEGÉDFÜGGVÉNYEK ---
+    function updateDashboardUI() {
+      const avg = userStats.totalDarts > 0 ? (userStats.totalPoints / userStats.totalDarts) * 3 : 0;
+      const pct = Math.min(100, Math.round((avg / 75) * 100));
+      document.getElementById('dash-current-avg').textContent = avg.toFixed(2);
+      document.getElementById('dash-goal-bar').style.width = `${pct}%`;
+      document.getElementById('kpi-avg').textContent = avg.toFixed(2);
+      document.getElementById('kpi-high-co').textContent = userStats.highCheckout;
+      document.getElementById('kpi-180s').textContent = userStats.tons180;
+      document.getElementById('kpi-legs').textContent = userStats.legsPlayed;
+    }
+
+    window.openBotSetup = () => {
+      setupConfig = { mode: 'bot', startScore: 501, legsToWin: 3, botAvg: 75 };
+      document.getElementById('setup-title').textContent = 'Bot elleni meccs';
+      document.getElementById('setup-score-group').classList.add('hidden');
+      document.getElementById('setup-bot-group').classList.remove('hidden');
+      updateBotSlider(75);
+      navigate('setup');
+    };
+
+    window.openClassicSetup = () => {
+      setupConfig = { mode: 'classic', startScore: 501, legsToWin: 3, botAvg: 75 };
+      document.getElementById('setup-title').textContent = '501 / 301 Klasszikus';
+      document.getElementById('setup-score-group').classList.remove('hidden');
+      document.getElementById('setup-bot-group').classList.add('hidden');
+      selectStartScore(501);
+      navigate('setup');
+    };
+
+    window.selectStartScore = (s) => {
+      setupConfig.startScore = s;
+      document.querySelectorAll('.setup-score-btn').forEach(b => {
+        const active = Number(b.dataset.score) === s;
+        b.className = `setup-score-btn btn-press py-3 rounded-xl font-black text-lg border ${active ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
+      });
+    };
+
+    window.selectLegs = (l) => {
+      setupConfig.legsToWin = l;
+      document.querySelectorAll('.setup-legs-btn').forEach(b => {
+        const active = Number(b.dataset.legs) === l;
+        b.className = `setup-legs-btn btn-press py-2.5 rounded-xl font-bold border ${active ? 'border-dart-green bg-dart-green/15 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
+      });
+    };
+
+    window.updateBotSlider = (val) => {
+      setupConfig.botAvg = Number(val);
+      document.getElementById('bot-avg-display').textContent = val;
+    };
+
+    window.setBotPreset = (val) => {
+      document.getElementById('bot-avg-slider').value = val;
+      updateBotSlider(val);
+    };
+
+    window.launchConfiguredMatch = () => {
+      startMatch({
+        mode: setupConfig.mode,
+        startScore: setupConfig.startScore,
+        legsToWin: setupConfig.legsToWin,
+        botAvg: setupConfig.botAvg,
+        opponentName: setupConfig.mode === 'bot' ? `Bot (${setupConfig.botAvg})` : 'Gyakorlás'
+      });
+    };
+
+    window.start121Game = () => {
+      startMatch({ mode: '121', startScore: 121, legsToWin: 99, target121: 121, opponentName: '9 nyilas cél' });
+    };
+
+    function startMatch(cfg) {
+      currentMatch = {
+        ...cfg,
+        turn: 'p1',
+        p1: { name: currentUser?.name || 'Te', score: cfg.startScore, legs: 0, points: 0, darts: 0, legDarts: 0, throws: [] },
+        p2: { name: cfg.opponentName || 'Bot', score: cfg.startScore, legs: 0, points: 0, darts: 0, lastThrow: '-' }
+      };
+      inputBuffer = '';
+      resetVisitFlags();
+      renderMatchUI();
+      navigate('match');
+    }
+
+    function renderMatchUI() {
+      if (!currentMatch) return;
+      const m = currentMatch;
+      document.getElementById('match-mode-label').textContent = m.mode === '121' ? `121 Tréning (${m.target121})` : m.mode === 'bot' ? `501 vs Bot (${m.botAvg})` : m.mode === 'online' ? 'Online 1v1' : `${m.startScore}`;
+      document.getElementById('match-meta-label').textContent = m.mode === '121' ? `Maradék nyíl: ${Math.max(0, 9 - m.p1.legDarts)}` : `First to ${m.legsToWin}`;
+      document.getElementById('match-turn-badge').textContent = m.turn === 'p1' ? 'Te dobsz' : `${m.p2.name} dob...`;
+      document.getElementById('p1-name').textContent = m.p1.name;
+      document.getElementById('p1-score').textContent = m.p1.score;
+      document.getElementById('p1-legs').textContent = m.p1.legs;
+      document.getElementById('p1-avg').textContent = (m.p1.darts > 0 ? (m.p1.points / m.p1.darts) * 3 : 0).toFixed(1);
+      document.getElementById('p2-name').textContent = m.p2.name;
+      document.getElementById('p2-score').textContent = m.p2.score;
+      document.getElementById('p2-legs').textContent = m.p2.legs;
+      document.getElementById('p2-avg').textContent = (m.p2.darts > 0 ? (m.p2.points / m.p2.darts) * 3 : 0).toFixed(1);
+      document.getElementById('p2-last').textContent = m.p2.lastThrow;
+      document.getElementById('score-input-display').textContent = inputBuffer || '0';
+
+      const hintBar = document.getElementById('checkout-hint-bar');
+      if (CHECKOUTS[m.p1.score]) {
+        hintBar.classList.remove('hidden');
+        document.getElementById('checkout-hint-text').textContent = CHECKOUTS[m.p1.score];
+      } else {
+        hintBar.classList.add('hidden');
+      }
+
+      const logEl = document.getElementById('throw-history-log');
+      if (m.p1.throws.length === 0) {
+        logEl.innerHTML = '<span class="text-zinc-600">Még nincs dobás ebben a legben.</span>';
+      } else {
+        logEl.innerHTML = m.p1.throws.map((t, i) => `<span class="px-2 py-1 rounded bg-zinc-800 text-zinc-200 font-bold">#${i + 1}: ${t}</span>`).join('');
+      }
+    }
+
+    window.appendDigit = (d) => {
+      if (inputBuffer.length >= 3) return;
+      inputBuffer += d;
+      document.getElementById('score-input-display').textContent = inputBuffer;
+    };
+
+    window.clearInput = () => {
+      inputBuffer = '';
+      document.getElementById('score-input-display').textContent = '0';
+    };
+
+    window.submitInput = () => {
+      const val = parseInt(inputBuffer || '0', 10);
+      inputBuffer = '';
+      document.getElementById('score-input-display').textContent = '0';
+      submitScore(val);
+    };
+
+    function toast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const color = type === 'success' ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200' : type === 'error' ? 'border-red-500/40 bg-red-950/90 text-red-200' : 'border-zinc-700 bg-zinc-900/95 text-zinc-200';
+      el.className = `pointer-events-auto border ${color} rounded-2xl px-4 py-3 text-xs font-bold shadow-xl text-center`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    function openModal(title, body, actions = []) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').textContent = body;
+      const actEl = document.getElementById('modal-actions');
+      actEl.innerHTML = '';
+      actions.forEach(a => {
+        const b = document.createElement('button');
+        b.className = a.class;
+        b.textContent = a.label;
+        b.onclick = a.onClick;
+        actEl.appendChild(b);
+      });
+      document.getElementById('custom-modal').classList.remove('hidden');
+      document.getElementById('custom-modal').classList.add('flex');
+    }
+
+    function closeModal() {
+      document.getElementById('custom-modal').classList.add('hidden');
+      document.getElementById('custom-modal').classList.remove('flex');
+    }
+
+    initFirebase();
+  </script>
+</body>
+</html>
