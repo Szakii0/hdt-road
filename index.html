@@ -876,29 +876,36 @@
     async function initFirebase() {
       const statusEl = document.getElementById('cloud-status-auth');
       try {
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          const config = JSON.parse(__firebase_config);
-          const app = initializeApp(config);
-          auth = getAuth(app);
-          db = getFirestore(app);
-          cloudEnabled = true;
+        const config = (typeof __firebase_config !== 'undefined' && __firebase_config)
+          ? JSON.parse(__firebase_config)
+          : {
+              apiKey: "AIzaSyDk4AhAU4q6oxNY7ujDq3sFfVt5QAEaeHc",
+              authDomain: "hdt-road.firebaseapp.com",
+              databaseURL: "https://hdt-road-default-rtdb.europe-west1.firebasedatabase.app",
+              projectId: "hdt-road",
+              storageBucket: "hdt-road.firebasestorage.app",
+              messagingSenderId: "962745369810",
+              appId: "1:962745369810:web:87e5a31c27e2b1b956590b",
+              measurementId: "G-35BLLYEF66"
+            };
+        const app = initializeApp(config);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        cloudEnabled = true;
 
-          onAuthStateChanged(auth, async (user) => {
-            if (user) {
-              currentUser = {
-                uid: user.uid,
-                name: user.displayName || (user.email ? user.email.split('@')[0] : 'Vendég Játékos')
-              };
-              await loadUserStats();
-              enterApp();
-            }
-          });
-
-          if (statusEl) {
-            statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-dart-green inline-block"></span> Felhőszinkron és Online 1v1 aktív';
+        onAuthStateChanged(auth, async (user) => {
+          if (user) {
+            currentUser = {
+              uid: user.uid,
+              name: user.displayName || (user.email ? user.email.split('@')[0] : 'Vendég Játékos')
+            };
+            await loadUserStats();
+            enterApp();
           }
-        } else {
-          throw new Error('No firebase config');
+        });
+
+        if (statusEl) {
+          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-dart-green inline-block"></span> Felhőszinkron és Online 1v1 aktív';
         }
       } catch (e) {
         cloudEnabled = false;
