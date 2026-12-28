@@ -125,15 +125,53 @@
     </div>
   </div>
 
+  <!-- BULLRA DOBÁS (BULL-OFF) MODÁL -->
+  <div id="bulloff-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+    <div class="bg-dart-card border border-dart-border rounded-3xl w-full max-w-sm p-5 shadow-2xl text-center space-y-3">
+      <div class="text-xs font-bold uppercase tracking-widest text-dart-gold">Kezdés eldöntése</div>
+      <h3 id="bulloff-title" class="text-lg font-extrabold text-white">Bullra dobás</h3>
+      <p id="bulloff-desc" class="text-xs text-zinc-400">Koppints a táblára oda, ahova a nyilad csapódott!</p>
+
+      <!-- Kattintható egyszerűsített tábla -->
+      <div class="flex justify-center">
+        <div id="bulloff-board" onclick="handleBulloffTap(event)" class="relative w-64 h-64 rounded-full bg-zinc-900 border-4 border-zinc-600 cursor-crosshair overflow-hidden shadow-inner select-none">
+          <!-- Dupla gyűrű -->
+          <div class="absolute inset-0 rounded-full border-[10px] border-emerald-600/40 pointer-events-none"></div>
+          <!-- Szimpla külső -->
+          <div class="absolute inset-4 rounded-full border border-zinc-700/80 pointer-events-none"></div>
+          <!-- Tripla gyűrű -->
+          <div class="absolute inset-12 rounded-full border-[8px] border-red-600/35 pointer-events-none"></div>
+          <!-- 25 (Outer Bull) -->
+          <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-emerald-600/60 border-2 border-zinc-800 pointer-events-none"></div>
+          <!-- 50 (Inner Bull) -->
+          <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-red-600 border border-zinc-900 pointer-events-none"></div>
+          <!-- Célkereszt vonalak -->
+          <div class="absolute left-1/2 top-0 bottom-0 w-px bg-zinc-700/40 pointer-events-none"></div>
+          <div class="absolute top-1/2 left-0 right-0 h-px bg-zinc-700/40 pointer-events-none"></div>
+
+          <!-- P1 jelölő -->
+          <div id="bull-marker-p1" class="hidden absolute w-4 h-4 -ml-2 -mt-2 rounded-full bg-dart-green border-2 border-white shadow-lg pointer-events-none"></div>
+          <!-- P2 jelölő -->
+          <div id="bull-marker-p2" class="hidden absolute w-4 h-4 -ml-2 -mt-2 rounded-full bg-dart-gold border-2 border-white shadow-lg pointer-events-none"></div>
+        </div>
+      </div>
+
+      <div id="bulloff-result" class="text-xs font-bold text-zinc-300 min-h-[20px]"></div>
+      <div class="flex gap-2">
+        <button onclick="resetBulloff()" class="btn-press flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-semibold text-xs">Újradobás</button>
+        <button id="bulloff-confirm-btn" onclick="confirmBulloffWinner()" class="hidden btn-press flex-1 py-2.5 rounded-xl bg-dart-green text-zinc-950 font-black text-xs">Mehet a meccs!</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========================================== -->
-  <!-- 1. BEJELENTKEZÉS / PROFIL NÉZET            -->
+  <!-- 1. BEJELENTKEZÉS / REGISZTRÁCIÓ NÉZET      -->
   <!-- ========================================== -->
-  <section id="view-auth" class="view-section active min-h-screen flex flex-col justify-center items-center p-4">
-    <div class="w-full max-w-md">
-      <!-- Logó & Cím -->
-      <div class="text-center mb-8">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-amber-500/20 border border-emerald-500/30 mb-4 shadow-lg shadow-emerald-500/10">
-          <i class="fa-solid fa-bullseye text-3xl text-dart-green"></i>
+  <section id="view-auth" class="view-section active min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md space-y-6">
+      <div class="text-center">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-amber-500/20 border border-emerald-500/30 flex items-center justify-center text-3xl text-dart-green mx-auto mb-3 shadow-lg">
+          <i class="fa-solid fa-bullseye"></i>
         </div>
         <h1 class="text-3xl font-black tracking-tight text-white">
           HDT <span class="text-dart-gold">ROAD</span>
@@ -305,6 +343,17 @@
               </div>
             </button>
 
+            <!-- Helyi 1v1 (1 telefonon) -->
+            <button onclick="openLocal1v1Setup()" class="btn-press text-left group bg-gradient-to-br from-blue-950/40 to-dart-card hover:from-blue-900/30 border border-blue-500/30 rounded-2xl p-5 flex items-start gap-4">
+              <div class="w-12 h-12 shrink-0 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-user-group"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-white text-base">Helyi 1v1 (1 telefonon)</h4>
+                <p class="text-xs text-zinc-400 mt-1">Játsszatok ketten ugyanazon a telefonon saját nevekkel és Bullra dobással.</p>
+              </div>
+            </button>
+
             <!-- Offline 501 / 301 -->
             <button onclick="openClassicSetup()" class="btn-press text-left group bg-dart-card hover:bg-dart-cardHover border border-dart-border rounded-2xl p-5 flex items-start gap-4">
               <div class="w-12 h-12 shrink-0 rounded-xl bg-zinc-800 text-white flex items-center justify-center text-xl">
@@ -420,6 +469,18 @@
             <div class="grid grid-cols-2 gap-3">
               <button onclick="selectStartScore(501)" data-score="501" class="setup-score-btn btn-press py-3 rounded-xl font-black text-lg border border-dart-green bg-dart-green/15 text-dart-green">501</button>
               <button onclick="selectStartScore(301)" data-score="301" class="setup-score-btn btn-press py-3 rounded-xl font-black text-lg border border-zinc-700 bg-zinc-900 text-zinc-300">301</button>
+            </div>
+          </div>
+
+          <!-- Helyi 1v1 játékosnevek -->
+          <div id="setup-local-names-group" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">1. játékos neve</label>
+              <input type="text" id="local-p1-name" placeholder="Te" class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-dart-green" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">2. játékos neve</label>
+              <input type="text" id="local-p2-name" placeholder="Pl. Tesó" class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-dart-gold" />
             </div>
           </div>
 
@@ -1044,7 +1105,7 @@
     let motionInterval = null;
     let prevFrameData = null;
     let lastAutoDartTs = 0;
-
+    let bulloffState = { step: 1, p1Dist: null, p2Dist: null, winner: null };
     // --- BEMONDÓ (CALLER - WEB SPEECH API) ---
     function speakCaller(text, opts = {}) {
       if (!callerEnabled || !('speechSynthesis' in window)) return;
@@ -1483,6 +1544,8 @@
       }
 
       if (isCheckout) {
+        userStats.coAttempts++;
+        userStats.coHits++;
         if (m.mode === '121') {
           m.target121 = (m.target121 || 121) + 1;
           m.p1.legs++;
@@ -1491,6 +1554,7 @@
           if (score > userStats.highCheckout) userStats.highCheckout = score;
           toast(`Kiszálltál! Következő cél: ${m.target121}`, 'success');
           speakCaller(`Szép kiszálló! Következő cél ${m.target121}`, { rate: 1.0, pitch: 1.05 });
+          resetVisitFlags();
           resetLeg(m.target121);
           await saveUserStats();
           renderMatchUI();
@@ -1531,14 +1595,17 @@
       }
 
       if (m.mode === 'online' && onlineRoomCode) {
+        resetVisitFlags();
         await pushOnlineMove(score, isCheckout);
       } else if (m.mode === 'bot' && !isCheckout) {
+        resetVisitFlags();
         m.turn = 'p2';
         renderMatchUI();
         setTimeout(botThrowTurn, 1600);
         return;
       }
 
+      resetVisitFlags();
       await saveUserStats();
       renderMatchUI();
     }
@@ -1562,202 +1629,15 @@
       currentMatch.p1.throws = [];
       currentMatch.p2.score = score;
       currentMatch.p2.lastThrow = '-';
-      currentMatch.turn = 'p1';
-    }
 
-    function botThrowTurn() {
-      if (!currentMatch || currentMatch.mode !== 'bot' || currentMatch.turn !== 'p2') return;
-      const m = currentMatch;
-      const rem = m.p2.score;
-      let throwScore = 0;
-
-      // Reális dobásgenerálás a kiválasztott átlag körül (néha hibával)
-      if (rem <= 170 && CHECKOUTS[rem]) {
-        const coChance = Math.min(0.55, (m.botAvg / 155));
-        if (Math.random() < 0.14) {
-          // Néha teljesen elrontja a kiszállót / bust
-          throwScore = 0;
-        } else if (Math.random() < coChance && rem <= 120) {
-          throwScore = rem;
-        } else {
-          throwScore = Math.max(10, Math.min(rem - 2, Math.round(rem * (0.35 + Math.random() * 0.45))));
+      if (currentMatch.mode === 'bot') {
+        currentMatch.legStarter = currentMatch.legStarter === 'p1' ? 'p2' : 'p1';
+        currentMatch.turn = currentMatch.legStarter;
+        if (currentMatch.turn === 'p2') {
+          setTimeout(botThrowTurn, 1600);
         }
       } else {
-        const missChance = Math.max(0.08, Math.min(0.28, (110 - m.botAvg) / 260));
-        if (Math.random() < missChance) {
-          // Gyengébb, hibás kör (pl. 11–35 pont)
-          throwScore = Math.round(11 + Math.random() * 24);
-        } else {
-          const variance = (Math.random() - 0.5) * 44;
-          throwScore = Math.round(Math.max(11, Math.min(180, m.botAvg + variance)));
-        }
-      }
-
-      if (m.p2.score - throwScore < 0 || m.p2.score - throwScore === 1) throwScore = 0;
-
-      m.p2.score -= throwScore;
-      m.p2.points += throwScore;
-      m.p2.darts += 3;
-      m.p2.lastThrow = throwScore;
-
-      if (m.p2.score === 0) {
-        m.p2.legs++;
-        userStats.legsPlayed++;
-        toast(`A Bot kiszállt (${throwScore})!`, 'error');
-        speakCaller(`A bot kiszállt ${throwScore} ponttal.`);
-        if (m.format === 'sets') {
-          const isDecidingSet = (m.p1.sets === m.setsToWin - 1 && m.p2.sets === m.setsToWin - 1);
-          const botWonSet = m.p2.legs >= m.legsPerSet && (!isDecidingSet || !m.twoClearDeciding || (m.p2.legs - m.p1.legs >= 2));
-          if (botWonSet) {
-            m.p2.sets++;
-            m.p1.legs = 0;
-            m.p2.legs = 0;
-            if (m.p2.sets >= m.setsToWin) {
-              finishMatch(false);
-              return;
-            }
-          }
-          resetLeg(m.startScore);
-        } else {
-          if (m.p2.legs >= m.legsToWin) {
-            finishMatch(false);
-            return;
-          }
-          resetLeg(m.startScore);
-        }
-      } else {
-        speakCaller(`Bot: ${throwScore}`);
-        m.turn = 'p1';
-        announceRemaining(m.p1.score, true);
-      }
-      renderMatchUI();
-    }
-
-    async function finishMatch(won) {
-      const m = currentMatch;
-      const avg = m.p1.darts > 0 ? Number(((m.p1.points / m.p1.darts) * 3).toFixed(2)) : 0;
-      speakCaller(won ? 'Gratulálok, megnyerted a meccset!' : 'A meccs véget ért.');
-      stopCamera();
-      userStats.matchesPlayed++;
-      if (won) userStats.matchesWon++;
-      userStats.history.unshift({
-        date: new Date().toLocaleDateString('hu-HU'),
-        mode: m.mode === 'bot' ? `Bot (${m.botAvg})` : m.mode === 'online' ? 'Online 1v1' : `${m.startScore}`,
-        result: m.format === 'sets' ? `${m.p1.sets} - ${m.p2.sets} (Set)` : `${m.p1.legs} - ${m.p2.legs}`,
-        won, avg
-      });
-      if (userStats.history.length > 30) userStats.history.pop();
-      await saveUserStats();
-
-      openModal(
-        won ? 'GYŐZELEM! 🏆' : 'Meccs vége',
-        `Eredmény: ${m.format === 'sets' ? `${m.p1.sets} - ${m.p2.sets} szett` : `${m.p1.legs} - ${m.p2.legs} leg`} • Átlagod: ${avg.toFixed(2)}`,
-        [{ label: 'Főmenü', class: 'w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm', onClick: () => { closeModal(); navigate('dashboard'); } }]
-      );
-    }
-
-    window.confirmExitMatch = () => {
-      openModal(
-        'Kilépés a meccsből',
-        'Biztosan vissza akarsz térni a főmenübe?',
-        [
-          { label: 'Maradok', class: 'flex-1 py-2.5 rounded-xl bg-zinc-800 text-white font-semibold text-sm', onClick: closeModal },
-          { label: 'Kilépés', class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm', onClick: () => { closeModal(); stopCamera(); if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; } navigate('dashboard'); } }
-        ]
-      );
-    };
-
-    // --- ONLINE 1v1 (FIRESTORE SZOBÁK) ---
-    window.createOnlineRoom = async () => {
-      if (!cloudEnabled || !db || !auth?.currentUser) {
-        toast('Az Online 1v1-hez felhőkapcsolat szükséges.', 'error');
-        return;
-      }
-      const code = String(Math.floor(1000 + Math.random() * 9000));
-      const legsToWin = Number(document.getElementById('online-legs-select').value);
-      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
-      const myF9 = userStats.f9Darts > 0 ? Number(((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1)) : 0;
-
-      await setDoc(roomRef, {
-        code, status: 'waiting', legsToWin, startScore: 501,
-        hostUid: auth.currentUser.uid, hostName: currentUser.name, hostF9: myF9, hostScore: 501, hostLegs: 0, hostLast: '-',
-        guestUid: null, guestName: null, guestF9: 0, guestScore: 501, guestLegs: 0, guestLast: '-',
-        turnUid: auth.currentUser.uid
-      });
-
-      onlineRoomCode = code;
-      document.getElementById('waiting-room-code').textContent = code;
-      document.getElementById('online-waiting-box').classList.remove('hidden');
-
-      roomUnsubscribe = onSnapshot(roomRef, (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        if (data.status === 'playing' && (!currentMatch || currentMatch.roomCode !== code)) {
-          document.getElementById('online-waiting-box').classList.add('hidden');
-          startMatch({ mode: 'online', startScore: 501, legsToWin: data.legsToWin, opponentName: data.guestName || 'Ellenfél', opponentF9: data.guestF9 || 0, roomCode: code, isHost: true });
-        } else if (data.status === 'playing' && currentMatch?.roomCode === code) {
-          syncOnlineState(data, true);
-        }
-      }, () => {});
-    };
-
-    window.joinOnlineRoom = async () => {
-      if (!cloudEnabled || !db || !auth?.currentUser) {
-        toast('Az Online 1v1-hez felhőkapcsolat szükséges.', 'error');
-        return;
-      }
-      const code = document.getElementById('join-room-code').value.trim();
-      if (code.length !== 4) { toast('Adj meg egy 4 jegyű kódot!', 'error'); return; }
-      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', code);
-      const snap = await getDoc(roomRef);
-      if (!snap.exists()) { toast('Nem található ilyen szoba!', 'error'); return; }
-      const myF9 = userStats.f9Darts > 0 ? Number(((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1)) : 0;
-
-      await updateDoc(roomRef, {
-        guestUid: auth.currentUser.uid, guestName: currentUser.name, guestF9: myF9, status: 'playing'
-      });
-
-      onlineRoomCode = code;
-      const data = snap.data();
-      startMatch({ mode: 'online', startScore: 501, legsToWin: data.legsToWin, opponentName: data.hostName || 'Ellenfél', opponentF9: data.hostF9 || 0, roomCode: code, isHost: false });
-
-      roomUnsubscribe = onSnapshot(roomRef, (s) => {
-        if (s.exists()) syncOnlineState(s.data(), false);
-      }, () => {});
-    };
-
-    function syncOnlineState(data, isHost) {
-      if (!currentMatch) return;
-      currentMatch.p1.score = isHost ? data.hostScore : data.guestScore;
-      currentMatch.p1.legs = isHost ? data.hostLegs : data.guestLegs;
-      currentMatch.p2.score = isHost ? data.guestScore : data.hostScore;
-      currentMatch.p2.legs = isHost ? data.guestLegs : data.hostLegs;
-      currentMatch.p2.lastThrow = isHost ? data.guestLast : data.hostLast;
-      currentMatch.turn = data.turnUid === auth.currentUser.uid ? 'p1' : 'p2';
-      renderMatchUI();
-    }
-
-    async function pushOnlineMove(score, isCheckout) {
-      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'darts_rooms', onlineRoomCode);
-      const snap = await getDoc(roomRef);
-      if (!snap.exists()) return;
-      const d = snap.data();
-      const isHost = currentMatch.isHost;
-      const nextTurn = isHost ? d.guestUid : d.hostUid;
-
-      if (isCheckout) {
-        await updateDoc(roomRef, {
-          hostScore: 501, guestScore: 501,
-          hostLegs: isHost ? d.hostLegs + 1 : d.hostLegs,
-          guestLegs: !isHost ? d.guestLegs + 1 : d.guestLegs,
-          turnUid: nextTurn
-        });
-      } else {
-        await updateDoc(roomRef, {
-          [isHost ? 'hostScore' : 'guestScore']: currentMatch.p1.score,
-          [isHost ? 'hostLast' : 'guestLast']: score,
-          turnUid: nextTurn
-        });
+        currentMatch.turn = 'p1';
       }
     }
 
@@ -2010,8 +1890,23 @@
       setupConfig = { ...setupConfig, mode: 'bot', startScore: 501, legsToWin: 3, botAvg: 75 };
       document.getElementById('setup-title').textContent = 'Bot elleni meccs';
       document.getElementById('setup-score-group').classList.add('hidden');
+      document.getElementById('setup-local-names-group')?.classList.add('hidden');
       document.getElementById('setup-bot-group').classList.remove('hidden');
       updateBotSlider(75);
+      navigate('setup');
+    };
+
+    window.openLocal1v1Setup = () => {
+      setupConfig = { ...setupConfig, mode: 'local1v1', startScore: 501, legsToWin: 3 };
+      document.getElementById('setup-title').textContent = 'Helyi 1v1 (1 telefonon)';
+      document.getElementById('setup-score-group').classList.remove('hidden');
+      document.getElementById('setup-bot-group').classList.add('hidden');
+      document.getElementById('setup-local-names-group')?.classList.remove('hidden');
+      const p1Input = document.getElementById('local-p1-name');
+      const p2Input = document.getElementById('local-p2-name');
+      if (p1Input && !p1Input.value) p1Input.value = currentUser?.name || 'Játékos 1';
+      if (p2Input && !p2Input.value) p2Input.value = 'Játékos 2';
+      selectStartScore(501);
       navigate('setup');
     };
 
@@ -2019,6 +1914,7 @@
       setupConfig = { ...setupConfig, mode: 'classic', startScore: 501, legsToWin: 3, botAvg: 75 };
       document.getElementById('setup-title').textContent = '501 / 301 Klasszikus';
       document.getElementById('setup-score-group').classList.remove('hidden');
+      document.getElementById('setup-local-names-group')?.classList.add('hidden');
       document.getElementById('setup-bot-group').classList.add('hidden');
       selectStartScore(501);
       navigate('setup');
@@ -2070,6 +1966,12 @@
 
     window.launchConfiguredMatch = () => {
       const twoClear = document.getElementById('two-clear-legs-chk')?.checked ?? true;
+      const p1Name = setupConfig.mode === 'local1v1'
+        ? (document.getElementById('local-p1-name')?.value.trim() || 'Játékos 1')
+        : (currentUser?.name || 'Te');
+      const p2Name = setupConfig.mode === 'local1v1'
+        ? (document.getElementById('local-p2-name')?.value.trim() || 'Játékos 2')
+        : (setupConfig.mode === 'bot' ? `Bot (${setupConfig.botAvg})` : 'Gyakorlás');
       startMatch({
         mode: setupConfig.mode,
         startScore: setupConfig.startScore,
@@ -2080,7 +1982,8 @@
         legsPerSet: setupConfig.legsPerSet || 3,
         twoClearDeciding: twoClear,
         botAvg: setupConfig.botAvg,
-        opponentName: setupConfig.mode === 'bot' ? `Bot (${setupConfig.botAvg})` : 'Gyakorlás'
+        player1Name: p1Name,
+        opponentName: p2Name
       });
     };
 
@@ -2093,8 +1996,9 @@
         ...cfg,
         format: cfg.format || 'legs',
         turn: 'p1',
-        p1: { name: currentUser?.name || 'Te', score: cfg.startScore, legs: 0, sets: 0, points: 0, darts: 0, legDarts: 0, throws: [] },
-        p2: { name: cfg.opponentName || 'Bot', score: cfg.startScore, legs: 0, sets: 0, points: 0, darts: 0, lastThrow: '-' }
+        legStarter: 'p1',
+        p1: { name: cfg.player1Name || currentUser?.name || 'Te', score: cfg.startScore, legs: 0, sets: 0, points: 0, darts: 0, legDarts: 0, throws: [] },
+        p2: { name: cfg.opponentName || 'Bot', score: cfg.startScore, legs: 0, sets: 0, points: 0, darts: 0, legDarts: 0, throws: [], lastThrow: '-' }
       };
       inputBuffer = '';
       currentDarts = [];
@@ -2114,6 +2018,11 @@
       } else {
         speakCaller(`${p1Name} kontra ${p2Name}`, { rate: 1.0, pitch: 1.05 });
       }
+
+      // 1v1 meccseknél (Bot, Online vagy Helyi 1v1) Bullra dobás a kezdésért
+      if (cfg.mode === 'bot' || cfg.mode === 'online' || cfg.mode === 'local1v1') {
+        openBulloffModal();
+      }
     }
 
     function renderMatchUI() {
@@ -2124,17 +2033,39 @@
 
       const modeEl = document.getElementById('match-mode-label');
       const metaEl = document.getElementById('match-meta-label');
-      if (modeEl) modeEl.textContent = m.mode === '121' ? '121 Kiszálló' : m.mode === 'online' ? 'Online 1v1' : m.mode === 'bot' ? `Bot (${m.botAvg})` : `${m.startScore}`;
+      if (modeEl) {
+        modeEl.textContent = m.mode === '121'
+          ? `121 Tréning (Cél: ${m.target121 || 121})`
+          : (m.mode === 'bot' ? `Bot (${m.botAvg})` : (m.mode === 'online' ? 'Online 1v1' : (m.mode === 'local1v1' ? 'Helyi 1v1' : `${m.startScore}`)));
+      }
       if (metaEl) {
         if (m.mode === '121') {
-          metaEl.textContent = `Cél: ${m.target121 || 121} • Nyíl: ${p1.legDarts}/9`;
+          metaEl.textContent = `9 nyíl • Felhasznált: ${p1.legDarts} / 9`;
         } else if (m.format === 'sets') {
-          metaEl.textContent = `Best of ${m.bestOfSets} Set (${m.legsPerSet} leg/szett${m.twoClearDeciding ? ' • +2 döntő' : ''})`;
+          metaEl.textContent = `Best of ${m.bestOfSets} Set (${m.legsPerSet} leg/szett)`;
         } else {
           metaEl.textContent = `First to ${m.legsToWin} leg`;
         }
       }
 
+      const turnBadge = document.getElementById('match-turn-badge');
+      const p1Card = document.getElementById('p1-card');
+      const p2Card = document.getElementById('p2-card');
+      const isP1Turn = m.turn === 'p1';
+      if (turnBadge) {
+        turnBadge.textContent = isP1Turn ? `${p1.name} dob` : `${p2.name} dob`;
+        turnBadge.className = `px-3 py-1 rounded-full text-xs font-bold border ${isP1Turn ? 'bg-dart-green/20 text-dart-green border-dart-green/30' : 'bg-dart-gold/20 text-dart-gold border-dart-gold/30'}`;
+      }
+      if (p1Card) {
+        p1Card.className = `bg-dart-card rounded-2xl p-3.5 text-center transition ${isP1Turn ? 'border-2 border-dart-green' : 'border border-dart-border opacity-80'}`;
+      }
+      if (p2Card) {
+        p2Card.className = `bg-dart-card rounded-2xl p-3.5 text-center transition ${!isP1Turn ? 'border-2 border-dart-gold' : 'border border-dart-border opacity-80'}`;
+      }
+
+      document.getElementById('p1-name').textContent = p1.name;
+      document.getElementById('p1-score').textContent = p1.score;
+      document.getElementById('p1-legs').textContent = p1.legs;
       const p1SetsEl = document.getElementById('p1-sets');
       const p2SetsEl = document.getElementById('p2-sets');
       if (p1SetsEl && p2SetsEl) {
@@ -2144,37 +2075,25 @@
         p1SetsEl.textContent = `S:${p1.sets || 0}`;
         p2SetsEl.textContent = `S:${p2.sets || 0}`;
       }
-
-      document.getElementById('p1-name').textContent = p1.name;
-      document.getElementById('p1-legs').textContent = p1.legs;
-      document.getElementById('p1-score').textContent = p1.score;
       const p1Avg = p1.darts > 0 ? ((p1.points / p1.darts) * 3).toFixed(1) : '0.0';
       document.getElementById('p1-avg').textContent = p1Avg;
-      const p1F9 = userStats.f9Darts > 0 ? ((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1) : '0.0';
-      document.getElementById('p1-f9').textContent = p1F9;
+      const f9Avg = userStats.f9Darts > 0 ? ((userStats.f9Points / userStats.f9Darts) * 3).toFixed(1) : '0.0';
+      document.getElementById('p1-f9').textContent = f9Avg;
 
       document.getElementById('p2-name').textContent = p2.name;
-      document.getElementById('p2-legs').textContent = p2.legs;
       document.getElementById('p2-score').textContent = p2.score;
+      document.getElementById('p2-legs').textContent = p2.legs;
       const p2Avg = p2.darts > 0 ? ((p2.points / p2.darts) * 3).toFixed(1) : '0.0';
       document.getElementById('p2-avg').textContent = p2Avg;
       document.getElementById('p2-last').textContent = p2.lastThrow ?? '-';
 
-      const badge = document.getElementById('match-turn-badge');
-      const isP1Turn = m.turn === 'p1';
-      if (badge) {
-        badge.textContent = isP1Turn ? 'Te dobsz' : `${p2.name} dob`;
-        badge.className = `px-3 py-1 rounded-full text-xs font-bold border ${isP1Turn ? 'bg-dart-green/20 text-dart-green border-dart-green/30' : 'bg-amber-500/20 text-dart-gold border-amber-500/30'}`;
-      }
-      document.getElementById('p1-card').className = `bg-dart-card rounded-2xl p-3.5 text-center transition ${isP1Turn ? 'border-2 border-dart-green' : 'border border-dart-border'}`;
-      document.getElementById('p2-card').className = `bg-dart-card rounded-2xl p-3.5 text-center transition ${!isP1Turn ? 'border-2 border-dart-gold' : 'border border-dart-border'}`;
-
+      const activeRem = isP1Turn ? p1.score : p2.score;
       const hintBar = document.getElementById('checkout-hint-bar');
       const hintText = document.getElementById('checkout-hint-text');
       if (hintBar && hintText) {
-        if (p1.score >= 2 && CHECKOUTS[p1.score]) {
+        if (activeRem >= 2 && CHECKOUTS[activeRem]) {
           hintBar.classList.remove('hidden');
-          hintText.textContent = CHECKOUTS[p1.score];
+          hintText.textContent = CHECKOUTS[activeRem];
         } else {
           hintBar.classList.add('hidden');
         }
@@ -2182,50 +2101,106 @@
 
       const logEl = document.getElementById('throw-history-log');
       if (logEl) {
-        if (p1.throws.length === 0) {
+        if (!p1.throws || p1.throws.length === 0) {
           logEl.innerHTML = '<span class="text-zinc-600">Még nincs dobás ebben a legben.</span>';
         } else {
-          logEl.innerHTML = p1.throws.slice(-8).reverse().map(t => `<span class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold shrink-0">${t}</span>`).join('');
+          logEl.innerHTML = [...p1.throws].reverse().map((val, idx) => {
+            const cls = val === 180 ? 'bg-red-500/20 text-dart-red border-red-500/40' : val >= 100 ? 'bg-emerald-500/20 text-dart-green border-emerald-500/40' : 'bg-zinc-900 text-zinc-200 border-zinc-700';
+            return `<span class="shrink-0 px-2.5 py-1 rounded-lg border font-bold ${cls}">#${p1.throws.length - idx}: ${val}</span>`;
+          }).join('');
         }
       }
     }
 
-    window.setInputMode = (mode) => {
-      inputMode = mode;
-      const isDart = mode === 'dart';
-      document.getElementById('dart-input-panel')?.classList.toggle('hidden', !isDart);
-      document.getElementById('total-input-panel')?.classList.toggle('hidden', isDart);
-      const dartBtn = document.getElementById('mode-dart-btn');
-      const totalBtn = document.getElementById('mode-total-btn');
-      if (dartBtn) dartBtn.className = `flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400 hover:text-white'}`;
-      if (totalBtn) totalBtn.className = `flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${!isDart ? 'bg-dart-green text-zinc-950' : 'text-zinc-400 hover:text-white'}`;
-      if (isDart) renderDartInputUI();
-    };
-
-    window.setDartMultiplier = (m) => {
-      dartMultiplier = m;
-      [1, 2, 3].forEach(n => {
-        const btn = document.getElementById(`mult-btn-${n}`);
-        if (!btn) return;
-        const active = n === m;
-        btn.className = `btn-press py-2.5 rounded-xl font-extrabold text-xs border ${active ? 'border-dart-green bg-dart-green/20 text-dart-green' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`;
-      });
-    };
-
-    window.addDartHit = (num) => {
-      if (!currentMatch || currentMatch.turn !== 'p1' || currentDarts.length >= 3) return;
-      const prefix = dartMultiplier === 3 ? 'T' : dartMultiplier === 2 ? 'D' : '';
-      currentDarts.push({ label: `${prefix}${num}`, value: num * dartMultiplier, mult: dartMultiplier });
-      if (dartMultiplier === 3) visitFlags.hadTriple = true;
-      dartMultiplier = 1;
-      window.setDartMultiplier(1);
-      renderDartInputUI();
-      if (currentDarts.length === 3) {
-        setTimeout(() => {
-          if (currentDarts.length === 3 && currentMatch && currentMatch.turn === 'p1') {
-            window.submitDartVisit();
+    window.confirmExitMatch = () => {
+      openModal(
+        'Kilépés a meccsből',
+        'Biztosan ki szeretnél lépni az aktuális meccsből?',
+        [
+          { label: 'Mégse', class: 'flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-semibold text-sm', onClick: closeModal },
+          {
+            label: 'Kilépés',
+            class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm',
+            onClick: () => {
+              closeModal();
+              stopCamera();
+              if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+              currentMatch = null;
+              navigate('dashboard');
+            }
           }
-        }, 450);
+        ]
+      );
+    };
+
+    // --- BULLRA DOBÁS (BULL-OFF) ---
+    function openBulloffModal() {
+      bulloffState = { step: 1, p1Dist: null, p2Dist: null, winner: null };
+      document.getElementById('bull-marker-p1')?.classList.add('hidden');
+      document.getElementById('bull-marker-p2')?.classList.add('hidden');
+      document.getElementById('bulloff-confirm-btn')?.classList.add('hidden');
+      document.getElementById('bulloff-result').textContent = '';
+      document.getElementById('bulloff-title').textContent = `Bullra dobás – ${currentMatch?.p1?.name || 'Te'}`;
+      document.getElementById('bulloff-desc').textContent = 'Koppints a táblára oda, ahova a nyilad csapódott!';
+      const modal = document.getElementById('bulloff-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    window.resetBulloff = () => {
+      openBulloffModal();
+    };
+
+    window.handleBulloffTap = (e) => {
+      if (!currentMatch || bulloffState.winner) return;
+      const board = document.getElementById('bulloff-board');
+      const rect = board.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      const dist = Math.hypot(x - 50, y - 50);
+
+      if (bulloffState.step === 1) {
+        bulloffState.p1Dist = dist;
+        const m1 = document.getElementById('bull-marker-p1');
+        m1.style.left = `${x}%`;
+        m1.style.top = `${y}%`;
+        m1.classList.remove('hidden');
+        bulloffState.step = 2;
+        document.getElementById('bulloff-title').textContent = `Bullra dobás – ${currentMatch.p2.name}`;
+        document.getElementById('bulloff-desc').textContent = `Most koppints ${currentMatch.p2.name} dobásának helyére!`;
+        document.getElementById('bulloff-result').textContent = `${currentMatch.p1.name} rögzítve.`;
+      } else if (bulloffState.step === 2) {
+        bulloffState.p2Dist = dist;
+        const m2 = document.getElementById('bull-marker-p2');
+        m2.style.left = `${x}%`;
+        m2.style.top = `${y}%`;
+        m2.classList.remove('hidden');
+
+        if (Math.abs(bulloffState.p1Dist - bulloffState.p2Dist) < 0.8) {
+          document.getElementById('bulloff-result').textContent = 'Egyenlő! Dobjatok újra!';
+          bulloffState.step = 3;
+          return;
+        }
+        bulloffState.winner = bulloffState.p1Dist < bulloffState.p2Dist ? 'p1' : 'p2';
+        const winName = bulloffState.winner === 'p1' ? currentMatch.p1.name : currentMatch.p2.name;
+        document.getElementById('bulloff-title').textContent = `${winName} kezd!`;
+        document.getElementById('bulloff-desc').textContent = 'Közelebb volt a Bullhoz.';
+        document.getElementById('bulloff-result').textContent = `Zöld: ${currentMatch.p1.name} • Arany: ${currentMatch.p2.name}`;
+        document.getElementById('bulloff-confirm-btn').classList.remove('hidden');
+        speakCaller(`${winName} kezd!`, { queue: true });
+      }
+    };
+
+    window.confirmBulloffWinner = () => {
+      const modal = document.getElementById('bulloff-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (!currentMatch || !bulloffState.winner) return;
+      currentMatch.legStarter = bulloffState.winner;
+      currentMatch.turn = bulloffState.winner;
+      renderMatchUI();
+      if (currentMatch.mode === 'bot' && currentMatch.turn === 'p2') {
+        setTimeout(botThrowTurn, 1600);
       }
     };
 
