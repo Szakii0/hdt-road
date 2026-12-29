@@ -131,20 +131,33 @@
     </div>
   </div>
 
-  <!-- KISZÁLLÓ (CHECKOUT) NYÍLSZÁM VÁLASZTÓ MODÁL -->
-  <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="bg-dart-card border border-dart-border rounded-2xl w-full max-w-xs p-6 shadow-2xl text-center">
-      <div class="w-12 h-12 rounded-full bg-dart-green/20 text-dart-green flex items-center justify-center text-2xl mx-auto mb-3">
-        <i class="fa-solid fa-trophy"></i>
+  <!-- MECCS RÉSZLETES ÖSSZEHASONLÍTÓ MODÁL -->
+  <div id="match-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+    <div class="bg-dart-card border border-dart-border rounded-3xl w-full max-w-md p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div id="md-mode" class="text-xs font-bold uppercase tracking-wider text-dart-gold">Meccs</div>
+          <h3 id="md-title" class="text-lg font-extrabold text-white">Részletes statisztika</h3>
+          <div id="md-date" class="text-[11px] text-zinc-400"></div>
+        </div>
+        <button onclick="closeMatchDetailModal()" class="btn-press w-8 h-8 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
       </div>
-      <h3 class="text-xl font-extrabold text-white mb-1">KISZÁLLÓ!</h3>
-      <p id="checkout-modal-desc" class="text-sm text-zinc-400 mb-5">Hányadik nyíllal szálltál ki ebben a körben?</p>
-      <div class="grid grid-cols-3 gap-3 mb-4">
-        <button onclick="confirmCheckoutDarts(1)" class="btn-press py-4 rounded-xl bg-zinc-800 hover:bg-dart-green hover:text-black font-black text-xl border border-zinc-700">1</button>
-        <button onclick="confirmCheckoutDarts(2)" class="btn-press py-4 rounded-xl bg-zinc-800 hover:bg-dart-green hover:text-black font-black text-xl border border-zinc-700">2</button>
-        <button onclick="confirmCheckoutDarts(3)" class="btn-press py-4 rounded-xl bg-zinc-800 hover:bg-dart-green hover:text-black font-black text-xl border border-zinc-700">3</button>
+
+      <!-- Fejléc: P1 | Eredmény | P2 -->
+      <div class="grid grid-cols-3 items-center text-center bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3">
+        <div id="md-p1-name" class="text-sm font-black text-dart-green truncate">Te</div>
+        <div id="md-score" class="text-2xl font-black text-white tabular-nums">0 - 0</div>
+        <div id="md-p2-name" class="text-sm font-black text-dart-gold truncate">Ellenfél</div>
       </div>
-      <button onclick="closeCheckoutModal()" class="text-xs text-zinc-500 hover:text-zinc-300 underline">Mégse</button>
+
+      <!-- 3 oszlopos táblázat -->
+      <div id="md-table-body" class="divide-y divide-zinc-800/80 border border-zinc-800 rounded-2xl overflow-hidden bg-zinc-950/60 text-xs"></div>
+
+      <button onclick="closeMatchDetailModal()" class="btn-press w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm">
+        Bezárás
+      </button>
     </div>
   </div>
 
@@ -746,13 +759,29 @@
           <div class="bg-dart-card border border-dart-border rounded-2xl p-3.5"><div class="text-[11px] text-zinc-400">Legjobb leg</div><div id="stat-best-leg" class="text-xl font-black text-white tabular-nums">-</div><div id="stat-total-darts" class="text-[10px] text-zinc-500">0 nyíl</div></div>
         </div>
 
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-3.5"><div class="text-[11px] text-zinc-400">Kiszálló %</div><div id="stat-co-pct" class="text-xl font-black text-dart-green tabular-nums">0%</div><div id="stat-co-meta" class="text-[10px] text-zinc-500">0 / 0 kísérlet</div></div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-3.5"><div class="text-[11px] text-zinc-400">Legmagasabb kiszálló</div><div id="stat-high-co" class="text-xl font-black text-dart-gold tabular-nums">0</div></div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-3.5"><div class="text-[11px] text-zinc-400">Bustok száma</div><div id="stat-busts" class="text-xl font-black text-dart-red tabular-nums">0</div></div>
+          <div class="bg-dart-card border border-dart-border rounded-2xl p-3.5"><div class="text-[11px] text-zinc-400">Kedvenc duplák</div><div id="stat-fav-doubles" class="text-xs font-bold text-white mt-1 truncate">-</div></div>
+        </div>
+
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+          <div class="bg-dart-card border border-red-500/30 rounded-xl p-2.5"><div class="text-[10px] text-zinc-400">180</div><div id="stat-180" class="text-lg font-black text-dart-red tabular-nums">0</div></div>
+          <div class="bg-dart-card border border-amber-500/30 rounded-xl p-2.5"><div class="text-[10px] text-zinc-400">140+</div><div id="stat-140" class="text-lg font-black text-dart-gold tabular-nums">0</div></div>
+          <div class="bg-dart-card border border-emerald-500/30 rounded-xl p-2.5"><div class="text-[10px] text-zinc-400">100+</div><div id="stat-100" class="text-lg font-black text-dart-green tabular-nums">0</div></div>
+          <div class="bg-dart-card border border-dart-border rounded-xl p-2.5"><div class="text-[10px] text-zinc-400">60-99</div><div id="stat-60" class="text-lg font-black text-blue-400 tabular-nums">0</div></div>
+          <div class="bg-dart-card border border-dart-border rounded-xl p-2.5"><div class="text-[10px] text-zinc-400">40-59</div><div id="stat-40" class="text-lg font-black text-zinc-200 tabular-nums">0</div></div>
+          <div class="bg-dart-card border border-dart-border rounded-xl p-2.5"><div class="text-[10px] text-zinc-400">0-39</div><div id="stat-low" class="text-lg font-black text-zinc-500 tabular-nums">0</div></div>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div class="bg-dart-card border border-dart-border rounded-2xl p-4 h-60"><canvas id="avgChart"></canvas></div>
           <div class="bg-dart-card border border-dart-border rounded-2xl p-4 h-60"><canvas id="distChart"></canvas></div>
         </div>
 
         <div class="bg-dart-card border border-dart-border rounded-2xl p-4 space-y-2">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Meccs előzmények</h3>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Meccs előzmények (koppints a részletekért)</h3>
           <div id="match-history-list" class="space-y-2"></div>
         </div>
       </section>
@@ -1114,8 +1143,16 @@
         format: opts.format || 'legs',
         legStarter: 'p1',
         turn: 'p1',
-        p1: { name: opts.player1Name || currentUser?.name || 'Te', score: opts.startScore || 501, points: 0, darts: 0, legDarts: 0, legs: 0, sets: 0, throws: [] },
-        p2: { name: opts.opponentName || 'Ellenfél', score: opts.startScore || 501, points: 0, darts: 0, legDarts: 0, legs: 0, sets: 0, lastThrow: '-' }
+        p1: {
+          name: opts.player1Name || currentUser?.name || 'Te', score: opts.startScore || 501,
+          points: 0, darts: 0, legDarts: 0, legs: 0, sets: 0, throws: [],
+          mStats: { tons100: 0, tons140: 0, tons180: 0, coHits: 0, coAttempts: 0, highCo: 0, bestLeg: null, busts: 0 }
+        },
+        p2: {
+          name: opts.opponentName || 'Ellenfél', score: opts.startScore || 501,
+          points: 0, darts: 0, legDarts: 0, legs: 0, sets: 0, lastThrow: '-', throws: [],
+          mStats: { tons100: 0, tons140: 0, tons180: 0, coHits: 0, coAttempts: 0, highCo: 0, bestLeg: null, busts: 0 }
+        }
       };
       renderMatchUI();
       navigate('match');
@@ -1206,7 +1243,10 @@
       const activePlayer = currentMatch.turn === 'p2' ? currentMatch.p2 : currentMatch.p1;
       const rem = activePlayer.score - score;
       if (rem < 0 || rem === 1) {
-        if (currentMatch.turn === 'p1') userStats.busts++;
+        if (currentMatch.turn === 'p1') {
+          userStats.busts++;
+          if (currentMatch.p1.mStats) currentMatch.p1.mStats.busts++;
+        }
         playSfx('bust');
         toast('BUST! Túldobás.', 'error');
         applyMyThrow(0, 3, false);
@@ -1248,6 +1288,12 @@
       active.throws.push(score);
       if (!isP1) active.lastThrow = score;
 
+      if (active.mStats) {
+        if (score === 180) active.mStats.tons180++;
+        else if (score >= 140) active.mStats.tons140++;
+        else if (score >= 100) active.mStats.tons100++;
+      }
+
       if (isP1) {
         userStats.totalPoints += score;
         userStats.totalDarts += dartsUsed;
@@ -1268,6 +1314,12 @@
 
       if (isCheckout) {
         playSfx('checkout');
+        if (active.mStats) {
+          active.mStats.coAttempts++;
+          active.mStats.coHits++;
+          if (score > active.mStats.highCo) active.mStats.highCo = score;
+          if (!active.mStats.bestLeg || active.legDarts < active.mStats.bestLeg) active.mStats.bestLeg = active.legDarts;
+        }
         if (isP1) { userStats.coAttempts++; userStats.coHits++; }
         if (m.mode === '121') {
           m.target121 = (m.target121 || 121) + 1;
@@ -1324,11 +1376,22 @@
       p2.darts += 3;
       p2.legDarts += 3;
       p2.lastThrow = score;
+      if (p2.mStats) {
+        if (score === 180) p2.mStats.tons180++;
+        else if (score >= 140) p2.mStats.tons140++;
+        else if (score >= 100) p2.mStats.tons100++;
+      }
 
       speakCaller(score === 0 ? 'Bot nulla' : `Bot ${score}`, { rate: 1.0, pitch: 0.95 });
 
       if (p2.score === 0) {
         p2.legs++;
+        if (p2.mStats) {
+          p2.mStats.coAttempts++;
+          p2.mStats.coHits++;
+          if (score > p2.mStats.highCo) p2.mStats.highCo = score;
+          if (!p2.mStats.bestLeg || p2.legDarts < p2.mStats.bestLeg) p2.mStats.bestLeg = p2.legDarts;
+        }
         userStats.legsPlayed++;
         speakCaller('A bot megnyerte a leget!', { queue: true });
         if (m.legsToWin && p2.legs >= m.legsToWin) { finishMatch(false); return; }
@@ -1338,25 +1401,6 @@
         speakCaller(`Maradék ${m.p1.score}`, { queue: true });
       }
       renderMatchUI();
-    }
-
-    async function finishMatch(p1Won) {
-      if (!currentMatch) return;
-      const m = currentMatch;
-      const avg = m.p1.darts > 0 ? Number(((m.p1.points / m.p1.darts) * 3).toFixed(2)) : 0;
-      userStats.matchesPlayed++;
-      if (p1Won) userStats.matchesWon++;
-      userStats.history.unshift({
-        date: new Date().toLocaleDateString('hu-HU'),
-        mode: m.mode === 'bot' ? `Bot (${m.botAvg})` : m.mode === 'local1v1' ? `1v1: ${m.p2.name}` : m.mode === 'online' ? 'Online 1v1' : `${m.startScore}`,
-        result: `${m.p1.legs} - ${m.p2.legs}`,
-        won: p1Won,
-        avg
-      });
-      await saveUserStats();
-      openModal(p1Won ? 'Győzelem!' : 'Meccs vége', `Eredmény: ${m.p1.legs} - ${m.p2.legs} • Átlag: ${avg}`, [
-        { label: 'Főmenü', class: 'w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm', onClick: () => { closeModal(); currentMatch = null; navigate('dashboard'); } }
-      ]);
     }
 
     window.undoLastThrow = () => {
@@ -1499,15 +1543,76 @@
       } catch (e) {}
     }
 
+    async function finishMatch(p1Won) {
+      if (!currentMatch) return;
+      const m = currentMatch;
+      const avg = m.p1.darts > 0 ? Number(((m.p1.points / m.p1.darts) * 3).toFixed(2)) : 0;
+      const p2Avg = m.p2.darts > 0 ? Number(((m.p2.points / m.p2.darts) * 3).toFixed(2)) : 0;
+      const emptyStats = { tons100: 0, tons140: 0, tons180: 0, coHits: 0, coAttempts: 0, highCo: 0, bestLeg: null, busts: 0 };
+      const ms1 = m.p1.mStats || emptyStats;
+      const ms2 = m.p2.mStats || emptyStats;
+      userStats.matchesPlayed++;
+      if (p1Won) userStats.matchesWon++;
+      userStats.history.unshift({
+        date: new Date().toLocaleDateString('hu-HU'),
+        mode: m.mode === 'bot' ? `Bot (${m.botAvg})` : m.mode === 'local1v1' ? `1v1: ${m.p2.name}` : m.mode === 'online' ? 'Online 1v1' : `${m.startScore}`,
+        result: `${m.p1.legs} - ${m.p2.legs}`,
+        won: p1Won,
+        avg,
+        p1Name: m.p1.name,
+        p2Name: m.p2.name,
+        p1: { avg, legs: m.p1.legs, darts: m.p1.darts, points: m.p1.points, ...ms1 },
+        p2: { avg: p2Avg, legs: m.p2.legs, darts: m.p2.darts, points: m.p2.points, ...ms2 },
+        details: { darts: m.p1.darts, points: m.p1.points, ...ms1 }
+      });
+      await saveUserStats();
+      openModal(p1Won ? 'Győzelem!' : 'Meccs vége', `Eredmény: ${m.p1.legs} - ${m.p2.legs} • Átlag: ${avg}`, [
+        { label: 'Főmenü', class: 'w-full py-3 rounded-xl bg-dart-green text-zinc-950 font-black text-sm', onClick: () => { closeModal(); currentMatch = null; navigate('dashboard'); } }
+      ]);
+    }
+
     window.loadDemoStats = async () => {
       userStats = {
         totalPoints: 34250, totalDarts: 1470, f9Points: 8900, f9Darts: 342,
         highCheckout: 148, tons100: 42, tons140: 14, tons180: 4,
         scores60: 118, scores40: 165, scoresLow: 82,
         totalVisits: 425, noTripleRounds: 247, sectorMisses: 31, busts: 12,
-        matchesPlayed: 14, matchesWon: 9, legsPlayed: 62, legsWon: 38, bestLegDarts: 14,
-        coAttempts: 98, coHits: 38, favoriteCheckouts: { D20: 11, D16: 9 },
-        history: [{ date: '2026. 12. 28.', mode: 'Bot (75)', result: '5 - 3', won: true, avg: 76.4 }]
+        matchesPlayed: 14, matchesWon: 9,
+        legsPlayed: 62, legsWon: 38, bestLegDarts: 14,
+        coAttempts: 98, coHits: 38,
+        favoriteCheckouts: { D20: 11, D16: 9, D8: 6, D10: 5, D12: 4, Bull: 3 },
+        history: [
+          {
+            date: '2026. 12. 28.', mode: 'Bot (75)', result: '5 - 3', won: true, avg: 76.4,
+            p1Name: 'Te', p2Name: 'Bot (75)',
+            p1: { avg: 76.4, legs: 5, darts: 165, points: 4202, tons100: 12, tons140: 4, tons180: 1, coHits: 5, coAttempts: 11, highCo: 121, bestLeg: 14, busts: 1 },
+            p2: { avg: 72.8, legs: 3, darts: 162, points: 3931, tons100: 9, tons140: 3, tons180: 0, coHits: 3, coAttempts: 9, highCo: 96, bestLeg: 17, busts: 2 }
+          },
+          {
+            date: '2026. 12. 26.', mode: 'Online 1v1', result: '3 - 2', won: true, avg: 72.1,
+            p1Name: 'Te', p2Name: 'Tesó',
+            p1: { avg: 72.1, legs: 3, darts: 105, points: 2524, tons100: 7, tons140: 2, tons180: 1, coHits: 3, coAttempts: 8, highCo: 104, bestLeg: 16, busts: 0 },
+            p2: { avg: 68.9, legs: 2, darts: 102, points: 2342, tons100: 5, tons140: 1, tons180: 0, coHits: 2, coAttempts: 6, highCo: 80, bestLeg: 19, busts: 1 }
+          },
+          {
+            date: '2026. 12. 24.', mode: 'Bot (70)', result: '2 - 3', won: false, avg: 68.5,
+            p1Name: 'Te', p2Name: 'Bot (70)',
+            p1: { avg: 68.5, legs: 2, darts: 111, points: 2535, tons100: 6, tons140: 1, tons180: 0, coHits: 2, coAttempts: 7, highCo: 84, bestLeg: 18, busts: 2 },
+            p2: { avg: 70.4, legs: 3, darts: 108, points: 2534, tons100: 7, tons140: 2, tons180: 1, coHits: 3, coAttempts: 7, highCo: 112, bestLeg: 15, busts: 0 }
+          },
+          {
+            date: '2026. 12. 21.', mode: '501', result: '3 - 0', won: true, avg: 74.2,
+            p1Name: 'Te', p2Name: 'Gyakorlás',
+            p1: { avg: 74.2, legs: 3, darts: 63, points: 1558, tons100: 5, tons140: 2, tons180: 1, coHits: 3, coAttempts: 6, highCo: 148, bestLeg: 15, busts: 0 },
+            p2: { avg: 0, legs: 0, darts: 0, points: 0, tons100: 0, tons140: 0, tons180: 0, coHits: 0, coAttempts: 0, highCo: 0, bestLeg: null, busts: 0 }
+          },
+          {
+            date: '2026. 12. 18.', mode: 'Bot (65)', result: '5 - 2', won: true, avg: 64.9,
+            p1Name: 'Te', p2Name: 'Bot (65)',
+            p1: { avg: 64.9, legs: 5, darts: 159, points: 3440, tons100: 8, tons140: 3, tons180: 1, coHits: 5, coAttempts: 14, highCo: 96, bestLeg: 17, busts: 3 },
+            p2: { avg: 61.2, legs: 2, darts: 156, points: 3182, tons100: 4, tons140: 1, tons180: 0, coHits: 2, coAttempts: 9, highCo: 72, bestLeg: 21, busts: 2 }
+          }
+        ]
       };
       await saveUserStats();
       updateStatsUI();
@@ -1515,37 +1620,17 @@
       toast('Tesztstatisztikák betöltve!', 'success');
     };
 
-    window.confirmResetStats = () => {
-      openModal('Statisztika nullázása', 'Biztosan törölni szeretnéd az összes adatodat?', [
-        { label: 'Mégse', class: 'flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-semibold text-sm', onClick: closeModal },
-        {
-          label: 'Nullázás', class: 'flex-1 py-2.5 rounded-xl bg-dart-red text-white font-bold text-sm',
-          onClick: async () => {
-            closeModal();
-            userStats = {
-              totalPoints: 0, totalDarts: 0, f9Points: 0, f9Darts: 0, highCheckout: 0,
-              tons100: 0, tons140: 0, tons180: 0, scores60: 0, scores40: 0, scoresLow: 0,
-              totalVisits: 0, noTripleRounds: 0, sectorMisses: 0, busts: 0,
-              matchesPlayed: 0, matchesWon: 0, legsPlayed: 0, legsWon: 0, bestLegDarts: null,
-              coAttempts: 0, coHits: 0, favoriteCheckouts: {}, history: []
-            };
-            await saveUserStats();
-            updateStatsUI();
-            updateDashboardUI();
-          }
-        }
-      ]);
-    };
-
     function updateDashboardUI() {
       const avg = userStats.totalDarts > 0 ? (userStats.totalPoints / userStats.totalDarts) * 3 : 0;
       const pct = Math.min(100, Math.round((avg / 75) * 100));
-      document.getElementById('dash-current-avg').textContent = avg.toFixed(2);
-      document.getElementById('dash-goal-bar').style.width = `${pct}%`;
-      document.getElementById('kpi-avg').textContent = avg.toFixed(2);
-      document.getElementById('kpi-high-co').textContent = userStats.highCheckout;
-      document.getElementById('kpi-180s').textContent = userStats.tons180;
-      document.getElementById('kpi-legs').textContent = userStats.legsPlayed;
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setText('dash-current-avg', avg.toFixed(2));
+      const bar = document.getElementById('dash-goal-bar');
+      if (bar) bar.style.width = `${pct}%`;
+      setText('kpi-avg', avg.toFixed(2));
+      setText('kpi-high-co', userStats.highCheckout);
+      setText('kpi-180s', userStats.tons180);
+      setText('kpi-legs', userStats.legsPlayed);
       renderDailyCard();
     }
 
@@ -1553,6 +1638,10 @@
       const avg = userStats.totalDarts > 0 ? (userStats.totalPoints / userStats.totalDarts) * 3 : 0;
       const f9 = userStats.f9Darts > 0 ? (userStats.f9Points / userStats.f9Darts) * 3 : 0;
       const winPct = userStats.matchesPlayed > 0 ? Math.round((userStats.matchesWon / userStats.matchesPlayed) * 100) : 0;
+      const coPct = userStats.coAttempts > 0 ? Math.round((userStats.coHits / userStats.coAttempts) * 100) : 0;
+      const favEntries = Object.entries(userStats.favoriteCheckouts || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      const favText = favEntries.length ? favEntries.map(e => `${e[0]} (${e[1]}x)`).join(', ') : '-';
+
       const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
       setText('stat-avg', avg.toFixed(2));
       setText('stat-f9', f9.toFixed(2));
@@ -1560,16 +1649,33 @@
       setText('stat-matches-meta', `${userStats.matchesWon} / ${userStats.matchesPlayed} meccs`);
       setText('stat-best-leg', userStats.bestLegDarts ? `${userStats.bestLegDarts} nyíl` : '-');
       setText('stat-total-darts', `${userStats.totalDarts} nyíl összesen`);
+      setText('stat-co-pct', `${coPct}%`);
+      setText('stat-co-meta', `${userStats.coHits} / ${userStats.coAttempts} kísérlet`);
+      setText('stat-high-co', userStats.highCheckout);
+      setText('stat-busts', userStats.busts);
+      setText('stat-fav-doubles', favText);
+      setText('stat-180', userStats.tons180);
+      setText('stat-140', userStats.tons140);
+      setText('stat-100', userStats.tons100);
+      setText('stat-60', userStats.scores60);
+      setText('stat-40', userStats.scores40);
+      setText('stat-low', userStats.scoresLow);
 
       const histEl = document.getElementById('match-history-list');
       if (histEl) {
         histEl.innerHTML = (!userStats.history || userStats.history.length === 0)
           ? '<p class="text-zinc-500 text-xs">Még nincs rögzített meccs.</p>'
-          : userStats.history.slice(0, 15).map(h => `
-            <div class="flex items-center justify-between bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5">
-              <div><div class="font-bold text-white text-xs">${h.mode}</div><div class="text-[11px] text-zinc-400">Eredmény: <strong class="${h.won ? 'text-dart-green' : 'text-dart-red'}">${h.result}</strong></div></div>
-              <div class="text-xs font-black text-white tabular-nums">${Number(h.avg || 0).toFixed(1)}</div>
-            </div>`).join('');
+          : userStats.history.slice(0, 5).map((h, idx) => `
+            <button onclick="openMatchDetail(${idx})" class="btn-press w-full text-left flex items-center justify-between bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 rounded-xl px-3.5 py-2.5">
+              <div>
+                <div class="font-bold text-white text-xs">${h.mode} <span class="text-zinc-500 font-normal ml-1">${h.date || ''}</span></div>
+                <div class="text-[11px] text-zinc-400">Eredmény: <strong class="${h.won ? 'text-dart-green' : 'text-dart-red'}">${h.result}</strong></div>
+              </div>
+              <div class="text-right tabular-nums">
+                <div class="text-xs font-black text-white">${Number(h.avg || 0).toFixed(1)}</div>
+                <div class="text-[10px] text-dart-gold">részletek &rarr;</div>
+              </div>
+            </button>`).join('');
       }
 
       if (typeof Chart === 'undefined') return;
@@ -1611,33 +1717,55 @@
           }
         });
       }
-
-      const distCanvas = document.getElementById('distChart');
-      if (distCanvas) {
-        if (distChartInstance) distChartInstance.destroy();
-        distChartInstance = new Chart(distCanvas, {
-          type: 'bar',
-          data: {
-            labels: ['0-39', '40-59', '60-99', '100+', '140+', '180'],
-            datasets: [{
-              label: 'Körök',
-              data: [userStats.scoresLow, userStats.scores40, userStats.scores60, userStats.tons100, userStats.tons140, userStats.tons180],
-              backgroundColor: ['#52525b', '#a1a1aa', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'],
-              borderRadius: 6
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { ticks: { color: '#a1a1aa', font: { size: 10 } }, grid: { display: false } },
-              y: { beginAtZero: true, ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#27272a' } }
-            }
-          }
-        });
-      }
     }
+
+    window.openMatchDetail = (idx) => {
+      const h = userStats.history?.[idx];
+      if (!h) return;
+      const p1 = h.p1 || { avg: h.avg, ...(h.details || {}) };
+      const p2 = h.p2 || {};
+      const coText = (p) => {
+        const hits = p.coHits ?? 0, att = p.coAttempts ?? 0;
+        const pct = att > 0 ? Math.round((hits / att) * 100) : 0;
+        return `${hits}/${att} (${pct}%)`;
+      };
+      const rows = [
+        ['Átlag (3 nyilas)', Number(p1.avg || 0).toFixed(2), Number(p2.avg || 0).toFixed(2)],
+        ['Megnyert legek', p1.legs ?? (h.result?.split('-')[0]?.trim() || 0), p2.legs ?? (h.result?.split('-')[1]?.trim() || 0)],
+        ['Dobott nyilak', p1.darts ?? '-', p2.darts ?? '-'],
+        ['Összpont', p1.points ?? '-', p2.points ?? '-'],
+        ['100+', p1.tons100 ?? 0, p2.tons100 ?? 0],
+        ['140+', p1.tons140 ?? 0, p2.tons140 ?? 0],
+        ['180', p1.tons180 ?? 0, p2.tons180 ?? 0],
+        ['Kiszálló %', coText(p1), coText(p2)],
+        ['Legmagasabb kiszálló', p1.highCo ?? '-', p2.highCo ?? '-'],
+        ['Legjobb leg', p1.bestLeg ? `${p1.bestLeg} nyíl` : '-', p2.bestLeg ? `${p2.bestLeg} nyíl` : '-'],
+        ['Bust', p1.busts ?? 0, p2.busts ?? 0]
+      ];
+
+      document.getElementById('md-mode').textContent = h.mode || 'Meccs';
+      document.getElementById('md-date').textContent = h.date || '';
+      document.getElementById('md-p1-name').textContent = h.p1Name || 'Te';
+      document.getElementById('md-p2-name').textContent = h.p2Name || 'Ellenfél';
+      document.getElementById('md-score').textContent = h.result || '-';
+      document.getElementById('md-table-body').innerHTML = rows.map(([label, v1, v2]) => `
+        <div class="grid grid-cols-3 items-center px-3 py-2 text-center tabular-nums">
+          <div class="font-black text-white text-left pl-1">${v1}</div>
+          <div class="text-[11px] font-semibold text-zinc-400">${label}</div>
+          <div class="font-black text-white text-right pr-1">${v2}</div>
+        </div>
+      `).join('');
+
+      const modal = document.getElementById('match-detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeMatchDetailModal = () => {
+      const modal = document.getElementById('match-detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
 
     function renderMatchUI() {
       if (!currentMatch) return;
