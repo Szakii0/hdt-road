@@ -899,7 +899,8 @@
             <h2 class="text-xl font-extrabold text-white">Részletes Statisztika</h2>
             <p class="text-xs text-zinc-400">Összesített teljesítményed</p>
           </div>
-          <button onclick="loadDemoStats()" class="btn-press px-3 py-1.5 rounded-xl bg-zinc-800 border border-zinc-700 text-[11px] font-bold text-zinc-300">Tesztadatok</button>
+          <div class="flex gap-2"><button onclick="confirmResetStats()" class="btn-press px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/40 text-[11px] font-bold text-dart-red">Nullázás</button>
+          <button onclick="loadDemoStats()" class="btn-press px-3 py-1.5 rounded-xl bg-zinc-800 border border-zinc-700 text-[11px] font-bold text-zinc-300">Tesztadatok</button></div>
         </div>
 
         <div class="bg-dart-card border border-emerald-500/30 rounded-2xl p-4">
@@ -3318,6 +3319,18 @@ favSelect.onchange = () => { userStats.favDouble = favSelect.value; saveUserStat
 $('view-profile').append(favBox);
 const _navFav = window.navigate;
 window.navigate = (v) => { _navFav(v); if (v === 'profile') favSelect.value = userStats.favDouble || ''; };
+
+// --- Ébren maradó képernyő meccs közben ---
+let wake = null;
+const keepAwake = async () => {
+  const want = document.body.classList.contains('match-lock') && document.visibilityState === 'visible';
+  try {
+    if (want && (!wake || wake.released)) wake = await navigator.wakeLock?.request('screen');
+    else if (!want && wake) { await wake.release(); wake = null; }
+  } catch (e) {}
+};
+new MutationObserver(keepAwake).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+document.addEventListener('visibilitychange', keepAwake);
 }
   </script>
 </body>
