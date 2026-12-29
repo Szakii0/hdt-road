@@ -3082,32 +3082,6 @@ prof.append(button('Export', GREEN, () => {
 }), ' ', button('Import', GREY, () => file.click()), file);
 $('view-profile').append(prof);
 
-// --- Selejtező cél ---
-const goal = el(`<div class="${CARD}"><label class="text-xs text-zinc-400">Selejtező dátuma<input id="goal-date" type="date" class="${INPUT}"></label><div id="goal-status" class="text-sm font-bold"></div></div>`);
-$('view-dashboard').prepend(goal);
-function renderGoal() {
-  $('goal-date').value = userStats.goalDate || '';
-  const weeks = {};
-  Object.entries(userStats.daily || {}).forEach(([day, r]) => {
-    const d = new Date(day + 'T12:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
-    const w = weeks[localDay(d)] ||= { x: d / 6048e5, p: 0, d: 0 }; w.p += r.p; w.d += r.d;
-  });
-  const pts = Object.keys(weeks).sort().slice(-8).map(k => ({ x: weeks[k].x, y: weeks[k].p / weeks[k].d * 3 }));
-  const out = (text, color) => { $('goal-status').textContent = text; $('goal-status').className = 'text-sm font-bold ' + color; };
-  if (!userStats.goalDate) return out('Állíts be dátumot a tempó követéséhez.', 'text-zinc-400');
-  if (pts.length && pts.at(-1).y >= 75) return out('🏆 A heti átlagod eléri a 75-öt!', 'text-dart-green');
-  const left = (new Date(userStats.goalDate + 'T12:00') - Date.now()) / 6048e5;
-  if (left <= 0) return out('A céldátum elmúlt.', 'text-dart-red');
-  if (pts.length < 2) return out('Legalább 2 hét adata kell a becsléshez.', 'text-zinc-400');
-  const mean = (k) => pts.reduce((a, p) => a + p[k], 0) / pts.length, mx = mean('x'), my = mean('y');
-  const slope = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
-  const now = my + slope * (Date.now() / 6048e5 - mx), end = now + slope * left, ok = end >= 75;
-  out(`${ok ? '🟢 Jó úton vagy' : '🔴 Le vagy maradva'}: várható átlag ${end.toFixed(1)}. Tempó ${slope.toFixed(2)}/hét, szükséges ${Math.max(0, (75 - now) / left).toFixed(2)}/hét.`, ok ? 'text-dart-green' : 'text-dart-red');
-}
-$('goal-date').onchange = (e) => { userStats.goalDate = e.target.value; saveUserStats(); renderGoal(); };
-const _dash = updateDashboardUI;
-updateDashboardUI = () => { _dash(); renderGoal(); };
-
 // --- Ranglista + barátok ---
 const monthAvg = () => {
   let p = 0, d = 0;
@@ -3154,6 +3128,10 @@ async function renderFriends() {
     else if (l.from === myUid()) acts.append(button('Visszavon', GREY, () => drop(l)));
     else acts.append(button('Elfogad', GREEN, () => setLink(l, { status: 'accepted' })), button('Elutasít', GREY, () => drop(l)));
     list.append(row);
+    if (l.status === 'accepted') {
+      const h = userStats.h2h?.[other(l)];
+      list.append(el(`<p class="text-xs text-zinc-400">${h ? `Mérleg: ${Number(h.w)} győzelem, ${Number(h.l)} vereség, átlagod ${(h.d ? h.p / h.d * 3 : 0).toFixed(1)}` : 'Még nem játszottatok online meccset.'}</p>`));
+    }
   });
   const ids = [myUid(), ...links.filter(l => l.status === 'accepted').map(other)];
   const rows = (await Promise.all(ids.map(id => getDoc(pub('leaderboard', id)).then(s => s.data()).catch(() => null)))).filter(Boolean);
@@ -3289,6 +3267,57 @@ finishMatch = async (p1Won) => {
     try { await rematch(); } catch (err) { toast('A visszavágó nem indult el.', 'error'); }
   }));
 };
+
+// --- Egymás elleni mérleg ---
+const _finishH2h = finishMatch;
+finishMatch = async (p1Won) => {
+  const m = currentMatch, opp = room?.data && (room.isHost ? room.data.guestUid : room.data.hostUid);
+  if (m?.mode === 'online' && opp) {
+    const r = (userStats.h2h ||= {})[opp] ||= { w: 0, l: 0, p: 0, d: 0 };
+    r[p1Won ? 'w' : 'l']++; r.p += m.p1.points; r.d += m.p1.darts;
+  }
+  await _finishH2h(p1Won);
+};
+
+// --- Kedvenc dupla a kiszálló javaslatban ---
+const favDouble = () => {
+  if (userStats.favDouble) return userStats.favDouble;
+  const trained = Object.entries(userStats.doubles || {}).filter(([k, r]) => k !== 'Bull' && r.a >= 10).sort((a, b) => b[1].h / b[1].a - a[1].h / a[1].a);
+  if (trained.length) return trained[0][0];
+  return Object.entries(userStats.favoriteCheckouts || {}).filter(([k]) => /^D\d+$/.test(k)).sort((a, b) => b[1] - a[1])[0]?.[0];
+};
+// Felkészítő nyilak [felirat, érték, nehézség]
+const SETUP = [['25', 25, 3], ['Bull', 50, 5]];
+for (let i = 20; i >= 1; i--) SETUP.push([String(i), i, 1], ['T' + i, i * 3, 3]);
+const route = (rem) => {
+  const std = CHECKOUTS[rem], fav = favDouble();
+  if (!std || !fav) return std;
+  const left = rem - 2 * Number(fav.slice(1)), max = minDartsToFinish(rem);
+  if (left === 0) return fav;
+  const options = SETUP.filter(a => a[1] === left).map(a => [a]);
+  if (!options.length && max === 3) SETUP.forEach(a => SETUP.forEach(b => { if (a[1] + b[1] === left && a[1] >= b[1]) options.push([a, b]); }));
+  const cost = (o) => o.reduce((s, x) => s + x[2], 0);
+  options.sort((x, y) => cost(x) - cost(y) || y[0][1] - x[0][1]);
+  return options.length && options[0].length < max ? [...options[0].map(x => x[0]), fav].join(' ') : std;
+};
+const paintHint = () => {
+  if (!currentMatch || currentMatch.turn !== 'p1') return;
+  const text = route(currentMatch.p1.score - currentDarts.reduce((s, d) => s + d.value, 0));
+  if (text) $('checkout-hint-text').textContent = text;
+};
+const _matchUI = renderMatchUI;
+renderMatchUI = () => { _matchUI(); paintHint(); };
+const _dartUI = renderDartInputUI;
+renderDartInputUI = () => { _dartUI(); paintHint(); };
+const _coUI = renderCheckoutTrainerUI;
+renderCheckoutTrainerUI = () => { _coUI(); $('co-trainer-hint').textContent = route(coTrainerState.target) || '-'; };
+const favBox = el(`<div class="${CARD}"><label class="text-sm font-bold text-white">Kedvenc dupla a kiszálló javaslathoz<select class="${INPUT}"><option value="">Automatikus (a statisztikád alapján)</option></select></label></div>`);
+const favSelect = favBox.querySelector('select');
+for (let i = 20; i >= 1; i--) favSelect.add(new Option('D' + i, 'D' + i));
+favSelect.onchange = () => { userStats.favDouble = favSelect.value; saveUserStats(); };
+$('view-profile').append(favBox);
+const _navFav = window.navigate;
+window.navigate = (v) => { _navFav(v); if (v === 'profile') favSelect.value = userStats.favDouble || ''; };
 }
   </script>
 </body>
