@@ -3009,6 +3009,287 @@
 
     const firebaseReady = initFirebase();
     renderDailyCard();
+  
+// ===== HDT ADD-ON: barátok, visszavágó, undo, mentés, cél =====
+{
+const $ = (id) => document.getElementById(id);
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const BTN = 'btn-press px-3 py-2 rounded-xl text-xs font-black ';
+const GREEN = BTN + 'bg-dart-green text-zinc-950', GREY = BTN + 'bg-zinc-800 text-zinc-200';
+const CARD = 'bg-dart-card border border-dart-border rounded-2xl p-4 space-y-3';
+const INPUT = 'w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm';
+const button = (label, cls, fn) => { const b = el(`<button class="${cls}"></button>`); b.textContent = label; b.onclick = fn; return b; };
+const myUid = () => auth?.currentUser?.uid;
+const pub = (...p) => doc(db, 'artifacts', appId, 'public', 'data', ...p);
+
+// --- UI ---
+document.querySelector('main').append(el(`<section id="view-friends" class="view-section space-y-4">
+  <h2 class="text-xl font-extrabold text-white">Barátok</h2>
+  <div class="${CARD}"><input id="fr-name" placeholder="Játékosnév (pontosan)" class="${INPUT}"><button id="fr-add" class="${GREEN}">Barátnak jelölés</button>
+  <p id="fr-msg" class="text-xs text-zinc-400"></p><div id="fr-list" class="space-y-2"></div></div>
+  <div class="${CARD}"><h3 class="text-sm font-bold text-white">Ranglista</h3><div id="fr-board" class="overflow-x-auto"></div></div></section>`));
+document.querySelectorAll('nav').forEach(nav => {
+  const mobile = nav.classList.contains('fixed');
+  const b = el(`<button data-nav="friends" class="nav-btn ${mobile ? 'flex flex-col items-center gap-1 px-3 py-1' : 'px-3.5 py-1.5 rounded-lg text-sm font-semibold'} text-zinc-400">${mobile ? '<i class="fa-solid fa-user-group text-lg"></i><span class="text-[10px] font-semibold">Barátok</span>' : 'Barátok'}</button>`);
+  b.onclick = () => window.navigate('friends'); nav.append(b);
+});
+document.body.append(el(`<div id="hdt-banner" class="hidden fixed left-0 right-0 z-40 max-w-sm mx-auto px-4" style="bottom:5rem"></div>`));
+function banner(text, yes, no) {
+  const box = $('hdt-banner'), card = el(`<div class="bg-dart-card border border-dart-gold rounded-2xl p-4 space-y-3 text-center text-sm font-bold"><p></p></div>`);
+  card.firstChild.textContent = text;
+  const close = () => box.classList.add('hidden');
+  card.append(button('Elfogad', GREEN, () => { close(); yes(); }), ' ', button('Elutasít', GREY, () => { close(); no(); }));
+  box.replaceChildren(card); box.classList.remove('hidden');
+}
+
+// --- Caller kapcsolók + Game shot ---
+let voice = { score: true, remain: true };
+try { voice = { ...voice, ...JSON.parse(localStorage.getItem('hdt_voice')) }; } catch (e) {}
+const _speak = speakCaller;
+speakCaller = (text, opts) => {
+  if (!voice.remain && text.startsWith('Maradék')) return;
+  if (!voice.score && /^(\d+|Nulla|Bot (\d+|nulla))$/.test(text)) return;
+  _speak(text, opts);
+};
+const gameShot = (match) => speakCaller(`Game shot! ${match ? 'Meccs vége!' : 'Leg megnyerve!'}`, { queue: true });
+const _legWin = registerLegWin;
+registerLegWin = (m, side) => { const won = _legWin(m, side); gameShot(won); return won; };
+
+// --- Profil: hang, mentés ---
+const prof = el(`<div class="${CARD}"><h3 class="text-sm font-bold text-white">Caller és biztonsági mentés</h3></div>`);
+[['score', 'Dobott pont bemondása'], ['remain', 'Maradék bemondása']].forEach(([k, label]) => {
+  const row = el(`<label class="flex justify-between text-sm">${label}<input type="checkbox"></label>`), c = row.querySelector('input');
+  c.checked = voice[k];
+  c.onchange = () => { voice[k] = c.checked; localStorage.setItem('hdt_voice', JSON.stringify(voice)); };
+  prof.append(row);
+});
+const file = el('<input type="file" accept=".json,application/json" class="hidden">');
+file.onchange = async () => {
+  try {
+    const data = JSON.parse(await file.files[0].text(), (k, v) => typeof v === 'string' ? v.replace(/[<>"]/g, '') : v);
+    if (typeof data.totalDarts !== 'number' || !Array.isArray(data.history)) throw 0;
+    confirmAction('Mentés visszaállítása', 'A jelenlegi statisztikád felülíródik.', 'Import', async () => {
+      userStats = { ...emptyUserStats(), ...data };
+      await saveUserStats(); updateStatsUI(); updateDashboardUI(); toast('Statisztika visszaállítva.', 'success');
+    });
+  } catch (e) { toast('Érvénytelen mentésfájl.', 'error'); }
+  file.value = '';
+};
+prof.append(button('Export', GREEN, () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(userStats, null, 2)], { type: 'application/json' }));
+  a.download = `hdt-stats-${localDay()}.json`; a.click(); URL.revokeObjectURL(a.href);
+}), ' ', button('Import', GREY, () => file.click()), file);
+$('view-profile').append(prof);
+
+// --- Selejtező cél ---
+const goal = el(`<div class="${CARD}"><label class="text-xs text-zinc-400">Selejtező dátuma<input id="goal-date" type="date" class="${INPUT}"></label><div id="goal-status" class="text-sm font-bold"></div></div>`);
+$('view-dashboard').prepend(goal);
+function renderGoal() {
+  $('goal-date').value = userStats.goalDate || '';
+  const weeks = {};
+  Object.entries(userStats.daily || {}).forEach(([day, r]) => {
+    const d = new Date(day + 'T12:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    const w = weeks[localDay(d)] ||= { x: d / 6048e5, p: 0, d: 0 }; w.p += r.p; w.d += r.d;
+  });
+  const pts = Object.keys(weeks).sort().slice(-8).map(k => ({ x: weeks[k].x, y: weeks[k].p / weeks[k].d * 3 }));
+  const out = (text, color) => { $('goal-status').textContent = text; $('goal-status').className = 'text-sm font-bold ' + color; };
+  if (!userStats.goalDate) return out('Állíts be dátumot a tempó követéséhez.', 'text-zinc-400');
+  if (pts.length && pts.at(-1).y >= 75) return out('🏆 A heti átlagod eléri a 75-öt!', 'text-dart-green');
+  const left = (new Date(userStats.goalDate + 'T12:00') - Date.now()) / 6048e5;
+  if (left <= 0) return out('A céldátum elmúlt.', 'text-dart-red');
+  if (pts.length < 2) return out('Legalább 2 hét adata kell a becsléshez.', 'text-zinc-400');
+  const mean = (k) => pts.reduce((a, p) => a + p[k], 0) / pts.length, mx = mean('x'), my = mean('y');
+  const slope = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
+  const now = my + slope * (Date.now() / 6048e5 - mx), end = now + slope * left, ok = end >= 75;
+  out(`${ok ? '🟢 Jó úton vagy' : '🔴 Le vagy maradva'}: várható átlag ${end.toFixed(1)}. Tempó ${slope.toFixed(2)}/hét, szükséges ${Math.max(0, (75 - now) / left).toFixed(2)}/hét.`, ok ? 'text-dart-green' : 'text-dart-red');
+}
+$('goal-date').onchange = (e) => { userStats.goalDate = e.target.value; saveUserStats(); renderGoal(); };
+const _dash = updateDashboardUI;
+updateDashboardUI = () => { _dash(); renderGoal(); };
+
+// --- Ranglista + barátok ---
+const monthAvg = () => {
+  let p = 0, d = 0;
+  Object.entries(userStats.daily || {}).forEach(([day, r]) => { if (day.startsWith(localDay().slice(0, 7))) { p += r.p; d += r.d; } });
+  return d ? p / d * 3 : 0;
+};
+const isAccount = () => cloudEnabled && auth?.currentUser && !auth.currentUser.isAnonymous;
+const myName = () => auth?.currentUser?.displayName;
+const nameKey = (n) => n.trim().toLowerCase().replace(/\//g, '_');
+const publish = () => isAccount() && myName() && setDoc(pub('leaderboard', myUid()), {
+  name: myName(), month: localDay().slice(0, 7), monthAvg: monthAvg(), s180: userStats.tons180, highCo: userStats.highCheckout
+}).catch(console.warn);
+const _save = saveUserStats;
+saveUserStats = async () => { await _save(); await publish(); };
+
+let links = [], linkUnsub = null, linkUid = null;
+const seen = new Set();
+async function social() {
+  if (linkUid === myUid() && linkUnsub) return renderFriends();
+  linkUnsub?.(); linkUnsub = null; links = []; linkUid = null; renderFriends();
+  if (!isAccount() || !myName()) return;
+  const uid = linkUid = myUid();
+  setDoc(pub('names', nameKey(myName())), { uid, name: myName() }).catch(() => toast('Ez a név foglalt, barátok nem találnak meg.', 'error'));
+  publish();
+  const { collection, query, where } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  if (linkUid !== uid) return;
+  linkUnsub = onSnapshot(query(collection(db, 'artifacts', appId, 'public', 'data', 'links'), where('users', 'array-contains', uid)), (snap) => {
+    links = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    links.forEach(onChallenge); renderFriends();
+  }, () => { linkUnsub = null; });
+}
+const other = (l) => l.users.find(u => u !== myUid());
+const setLink = (l, data) => updateDoc(pub('links', l.id), data).catch(() => toast('Nem sikerült.', 'error'));
+const drop = (l) => deleteDoc(pub('links', l.id)).catch(console.warn);
+async function renderFriends() {
+  const list = $('fr-list'), board = $('fr-board');
+  list.replaceChildren(); board.replaceChildren();
+  $('fr-msg').textContent = isAccount() ? '' : 'A barátokhoz regisztrált fiók kell.';
+  if (!isAccount()) return;
+  links.forEach(l => {
+    const row = el('<div class="flex items-center justify-between gap-2 text-sm"><b></b><span class="flex gap-1"></span></div>'), acts = row.lastChild;
+    row.firstChild.textContent = l.names[other(l)];
+    if (l.status === 'accepted') acts.append(button('Kihívás', GREEN, () => challenge(l)), button('Törlés', GREY, () => confirmAction('Barát törlése', l.names[other(l)], 'Törlés', () => drop(l))));
+    else if (l.from === myUid()) acts.append(button('Visszavon', GREY, () => drop(l)));
+    else acts.append(button('Elfogad', GREEN, () => setLink(l, { status: 'accepted' })), button('Elutasít', GREY, () => drop(l)));
+    list.append(row);
+  });
+  const ids = [myUid(), ...links.filter(l => l.status === 'accepted').map(other)];
+  const rows = (await Promise.all(ids.map(id => getDoc(pub('leaderboard', id)).then(s => s.data()).catch(() => null)))).filter(Boolean);
+  const month = localDay().slice(0, 7);
+  rows.forEach(r => { if (r.month !== month) r.monthAvg = 0; });
+  rows.sort((a, b) => b.monthAvg - a.monthAvg);
+  board.innerHTML = '<table class="w-full text-xs text-center tabular-nums"><tr class="text-zinc-400"><th class="text-left">Név</th><th>Havi átlag</th><th>180</th><th>Max kiszálló</th></tr>' +
+    rows.map(r => `<tr><td class="text-left font-bold py-1">${esc(r.name)}</td><td class="text-dart-green">${Number(r.monthAvg).toFixed(1)}</td><td>${Number(r.s180)}</td><td class="text-dart-gold">${Number(r.highCo)}</td></tr>`).join('') + '</table>';
+}
+$('fr-add').onclick = async () => {
+  if (!isAccount()) return toast('Regisztrált fiók kell.', 'error');
+  try {
+    const found = (await getDoc(pub('names', nameKey($('fr-name').value || '-')))).data();
+    if (!found || found.uid === myUid()) return toast('Nincs ilyen játékos.', 'error');
+    const users = [myUid(), found.uid].sort();
+    if (links.some(l => l.id === users.join('_'))) return toast('Már a listádon van.', 'info');
+    await setDoc(pub('links', users.join('_')), { users, from: myUid(), status: 'pending', names: { [myUid()]: myName(), [found.uid]: found.name }, challenge: null });
+    toast('Jelölés elküldve.', 'success');
+  } catch (e) { toast('Nem sikerült elküldeni.', 'error'); }
+};
+async function challenge(l) {
+  window.navigate('online');
+  await window.createOnlineRoom();
+  if (onlineRoomCode) await setLink(l, { challenge: { by: myUid(), code: onlineRoomCode, at: Date.now() } });
+}
+function onChallenge(l) {
+  const c = l.challenge;
+  if (!c || Date.now() - c.at > 120000) return;
+  if (c.by === myUid()) {
+    if (c.declined) { window.cancelOnlineRoom(); setLink(l, { challenge: null }); toast('A kihívást elutasították.', 'info'); }
+    return;
+  }
+  if (c.declined || seen.has(c.at)) return;
+  seen.add(c.at);
+  banner(`${l.names[c.by]} kihívott egy meccsre!`, async () => {
+    window.navigate('online'); $('join-room-code').value = c.code;
+    await setLink(l, { challenge: null }); await window.joinOnlineRoom();
+  }, () => setLink(l, { challenge: { ...c, declined: true } }));
+}
+const _enter = enterApp;
+enterApp = () => { _enter(); social(); };
+const _nav = window.navigate;
+window.navigate = (v) => { _nav(v); if (v === 'friends') renderFriends(); };
+
+// --- Online: undo + visszavágó ---
+let room = null, snapBefore = null;
+const leaveRoom = () => { room?.unsub(); room = null; snapBefore = null; $('hdt-banner').classList.add('hidden'); };
+const _listen = listenToOnlineRoom;
+listenToOnlineRoom = (code, isHost) => {
+  onlineRoomCode = code;
+  _listen(code, isHost);
+  if (room?.code === code) return;
+  leaveRoom();
+  const r = room = { code, isHost, no: null, data: null, asked: null };
+  r.unsub = onSnapshot(pub('darts_rooms', code), (s) => {
+    const d = s.data(); if (!d) return;
+    const old = r.data, me = isHost ? 'p1' : 'p2', opp = isHost ? 'p2' : 'p1', u = d.undo;
+    r.data = d; r.no ??= d.matchNo || 0;
+    if ((d.matchNo || 0) > r.no) {
+      r.no = d.matchNo; closeModal(); currentMatch = null; snapBefore = null;
+      return listenToOnlineRoom(code, isHost);
+    }
+    if (old && d.status === 'playing' && d[opp + 'Legs'] > old[opp + 'Legs']) gameShot(false);
+    if (u?.state === 'pending' && u.by !== myUid() && r.asked !== u.id) {
+      r.asked = u.id;
+      banner('Az ellenfél vissza szeretné vonni az utolsó dobását.', () => answer(u.id, true), () => answer(u.id, false));
+    }
+    if (u && u.by === myUid() && u.state !== 'pending' && r.asked === u.id) {
+      r.asked = null;
+      if (u.state === 'declined') return toast('Az ellenfél elutasította.', 'error');
+      if (snapBefore) {
+        const prev = JSON.parse(snapBefore); currentMatch = prev.match; userStats = prev.stats; snapBefore = null;
+        currentDarts = []; renderDartInputUI(); renderMatchUI(); saveUserStats(); toast('Dobás visszavonva.', 'success');
+      }
+    }
+  });
+};
+async function answer(id, ok) {
+  const d = room?.data, u = d?.undo;
+  if (!u || u.id !== id || u.state !== 'pending' || d.lastThrowBy !== u.by || !d.prev) return toast('A kérés már lejárt.', 'info');
+  if (ok && currentMatch) currentMatch.p2.lastThrow = '-';
+  await updateDoc(pub('darts_rooms', room.code), ok ? { ...d.prev, prev: null, undo: { ...u, state: 'approved' } } : { undo: { ...u, state: 'declined' } });
+}
+const _undo = window.undoLastThrow;
+window.undoLastThrow = async () => {
+  if (currentMatch?.mode !== 'online') return _undo();
+  const d = room?.data;
+  if (!snapBefore || !d?.prev || d.lastThrowBy !== myUid()) return toast('Csak az utolsó saját dobásod vonható vissza.', 'info');
+  if (d.p1Legs !== d.prev.p1Legs || d.p2Legs !== d.prev.p2Legs) return toast('Legnyerő dobás nem vonható vissza.', 'info');
+  const id = room.asked = Date.now();
+  await updateDoc(pub('darts_rooms', room.code), { undo: { id, by: myUid(), state: 'pending' } });
+  toast('Kérés elküldve.', 'info');
+};
+$('caller-toggle-btn').before(button('↶', 'btn-press w-8 h-8 rounded-xl bg-dart-card border border-dart-border text-dart-gold', () => window.undoLastThrow()));
+const _apply = applyMyThrow;
+applyMyThrow = (score, darts, checkout, extra) => {
+  if (currentMatch?.mode === 'online') snapBefore = JSON.stringify({ match: currentMatch, stats: userStats });
+  if (checkout && currentMatch?.mode === '121') setTimeout(() => gameShot(false), 0);
+  return _apply(score, darts, checkout, extra);
+};
+const _push = pushOnlineMove;
+pushOnlineMove = async (score) => {
+  const ref = pub('darts_rooms', onlineRoomCode || '-');
+  const d = onlineRoomCode ? (await getDoc(ref)).data() : null;
+  await _push(score);
+  if (!d) return;
+  const prev = {};
+  ['p1Score', 'p2Score', 'p1Legs', 'p2Legs', 'turnUid', 'starterUid', 'status', 'lastThrowScore', 'lastThrowBy'].forEach(k => prev[k] = d[k] ?? null);
+  ['p1Data', 'p2Data'].forEach(k => prev[k] = d[k] || { points: 0, darts: 0, mStats: emptyMatchStats() });
+  await updateDoc(ref, { prev, undo: null });
+};
+async function rematch() {
+  const r = room, ref = pub('darts_rooms', r.code);
+  await updateDoc(ref, { [`rematch.${myUid()}`]: true, updatedAt: Date.now() });
+  const d = (await getDoc(ref)).data();
+  if (d.rematch?.[d.hostUid] && d.rematch?.[d.guestUid]) await restart(ref, d);
+}
+const restart = (ref, d) => {
+  const starter = (d.matchNo || 0) % 2 ? d.hostUid : d.guestUid;
+  return updateDoc(ref, { status: 'playing', matchNo: (d.matchNo || 0) + 1, p1Score: d.startScore, p2Score: d.startScore, p1Legs: 0, p2Legs: 0,
+    p1Data: null, p2Data: null, prev: null, undo: null, rematch: {}, turnUid: starter, starterUid: starter, lastThrowScore: null, lastThrowBy: null, updatedAt: Date.now() });
+};
+const _finish = finishMatch;
+finishMatch = async (p1Won) => {
+  const online = currentMatch?.mode === 'online';
+  if (online && !p1Won) gameShot(true);
+  await _finish(p1Won);
+  if (!online || !room) return;
+  const acts = $('modal-actions');
+  acts.firstChild?.addEventListener('click', leaveRoom);
+  acts.prepend(button('Visszavágó', 'w-full py-3 rounded-xl bg-dart-gold text-zinc-950 font-black text-sm', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Várunk az ellenfélre...';
+    try { await rematch(); } catch (err) { toast('A visszavágó nem indult el.', 'error'); }
+  }));
+};
+}
   </script>
 </body>
 </html>
