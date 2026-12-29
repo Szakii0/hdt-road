@@ -1262,6 +1262,10 @@
       else if (score >= 40) { if (isP1) userStats.scores40++; speakCaller(String(score)); }
       else { if (isP1) userStats.scoresLow++; speakCaller(score === 0 ? 'Nulla' : String(score)); }
 
+      if (!isCheckout && active.score >= 2 && active.score <= 170 && CHECKOUTS[active.score]) {
+        speakCaller(`Maradék ${active.score}`, { queue: true });
+      }
+
       if (isCheckout) {
         playSfx('checkout');
         if (isP1) { userStats.coAttempts++; userStats.coHits++; }
@@ -1320,13 +1324,18 @@
       p2.darts += 3;
       p2.legDarts += 3;
       p2.lastThrow = score;
+
+      speakCaller(score === 0 ? 'Bot nulla' : `Bot ${score}`, { rate: 1.0, pitch: 0.95 });
+
       if (p2.score === 0) {
         p2.legs++;
         userStats.legsPlayed++;
+        speakCaller('A bot megnyerte a leget!', { queue: true });
         if (m.legsToWin && p2.legs >= m.legsToWin) { finishMatch(false); return; }
         resetLeg(m.startScore);
       } else {
         m.turn = 'p1';
+        speakCaller(`Maradék ${m.p1.score}`, { queue: true });
       }
       renderMatchUI();
     }
@@ -1888,62 +1897,140 @@
         const disp = document.getElementById('score-input-display');
         if (disp) disp.textContent = String(total);
       }
+
+      if (currentMatch) {
+        const isP1 = currentMatch.turn !== 'p2';
+        const active = isP1 ? currentMatch.p1 : currentMatch.p2;
+        const liveRem = active.score - total;
+        const scoreEl = document.getElementById(isP1 ? 'p1-score' : 'p2-score');
+        if (scoreEl) scoreEl.textContent = liveRem;
+
+        const hintBar = document.getElementById('checkout-hint-bar');
+        const hintText = document.getElementById('checkout-hint-text');
+        if (hintBar && hintText) {
+          if (liveRem >= 2 && CHECKOUTS[liveRem]) {
+            hintBar.classList.remove('hidden');
+            hintText.textContent = CHECKOUTS[liveRem];
+          } else {
+            hintBar.classList.add('hidden');
+          }
+        }
+      }
     }
 
     window.submitDartVisit = () => {
-      if (!canUserInputNow() || currentDarts.length === 0) return;
-      const total = currentDarts.reduce((a, d) => a + d.value, 0);
+      if (!canUserInputNow()) return;
+      if (currentDarts.length === 0) {
+        toast('Adj meg legalább 1 nyilat!', 'info');
+        return;
+      }
+      const total = currentDarts.reduce((acc, d) => acc + d.value, 0);
       const dartsUsed = currentDarts.length;
+      const lastDart = currentDarts[currentDarts.length - 1];
       const active = currentMatch.turn === 'p2' ? currentMatch.p2 : currentMatch.p1;
       const rem = active.score - total;
+
+      if (rem < 0 || rem === 1) {
+        if (currentMatch.turn === 'p1') userStats.busts++;
+        playSfx('bust');
+        toast('BUST! Túldobás rögzítve.', 'error');
+        currentDarts = [];
+        renderDartInputUI();
+        applyMyThrow(0, dartsUsed, false);
+        return;
+      }
+
+      if (rem === 0) {
+        if (lastDart.mult === 2 && currentMatch.turn === 'p1') {
+          userStats.favoriteCheckouts[lastDart.label] = (userStats.favoriteCheckouts[lastDart.label] || 0) + 1;
+        }
+        currentDarts = [];
+        renderDartInputUI();
+        applyMyThrow(total, dartsUsed, true);
+        return;
+      }
+
       currentDarts = [];
       renderDartInputUI();
-      if (rem < 0 || rem === 1) { playSfx('bust'); toast('BUST!', 'error'); applyMyThrow(0, dartsUsed, false); return; }
-      applyMyThrow(total, dartsUsed, rem === 0);
+      applyMyThrow(total, 3, false);
     };
 
     window.submitInput = () => {
       const val = parseInt(inputBuffer || '0', 10);
       inputBuffer = '';
-      document.getElementById('score-input-display').textContent = '0';
+      const disp = document.getElementById('score-input-display');
+      if (disp) disp.textContent = '0';
       submitScore(val);
     };
 
     function toast(msg, type = 'info') {
-      const c = document.getElementById('toast-container'), el = document.createElement('div');
-      const color = type === 'success' ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200' : type === 'error' ? 'border-red-500/40 bg-red-950/90 text-red-200' : 'border-zinc-700 bg-zinc-900/95 text-zinc-200';
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const color = type === 'success'
+        ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200'
+        : type === 'error'
+          ? 'border-red-500/40 bg-red-950/90 text-red-200'
+          : 'border-zinc-700 bg-zinc-900/95 text-zinc-200';
       el.className = `pointer-events-auto border ${color} rounded-2xl px-4 py-3 text-xs font-bold shadow-xl text-center`;
-      el.textContent = msg; c.appendChild(el); setTimeout(() => el.remove(), 2500);
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
     }
 
     function openModal(title, body, actions = []) {
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-body').textContent = body;
-      const actEl = document.getElementById('modal-actions'); actEl.innerHTML = '';
-      actions.forEach(a => { const b = document.createElement('button'); b.className = a.class; b.textContent = a.label; b.onclick = a.onClick; actEl.appendChild(b); });
-      document.getElementById('custom-modal').classList.remove('hidden');
-      document.getElementById('custom-modal').classList.add('flex');
+      const actEl = document.getElementById('modal-actions');
+      actEl.innerHTML = '';
+      actions.forEach(a => {
+        const b = document.createElement('button');
+        b.className = a.class;
+        b.textContent = a.label;
+        b.onclick = a.onClick;
+        actEl.appendChild(b);
+      });
+      const modal = document.getElementById('custom-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
     function closeModal() {
-      document.getElementById('custom-modal').classList.add('hidden');
-      document.getElementById('custom-modal').classList.remove('flex');
+      const modal = document.getElementById('custom-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     async function loadUserStats() {
       if (cloudEnabled && db && auth?.currentUser) {
         try {
-          const snap = await getDoc(doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'data', 'stats'));
-          if (snap.exists()) { userStats = { ...userStats, ...snap.data() }; return; }
-        } catch (e) {}
+          const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'data', 'stats');
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            userStats = { ...userStats, ...snap.data() };
+          }
+          return;
+        } catch (e) {
+          console.warn('Firestore betöltési hiba:', e);
+        }
       }
-      try { const local = localStorage.getItem('hdt_road_stats'); if (local) userStats = { ...userStats, ...JSON.parse(local) }; } catch (e) {}
+      try {
+        const local = localStorage.getItem('hdt_road_stats');
+        if (local) userStats = { ...userStats, ...JSON.parse(local) };
+      } catch (e) {}
     }
 
     async function saveUserStats() {
-      try { localStorage.setItem('hdt_road_stats', JSON.stringify(userStats)); } catch (e) {}
+      try {
+        localStorage.setItem('hdt_road_stats', JSON.stringify(userStats));
+      } catch (e) {}
       if (cloudEnabled && db && auth?.currentUser) {
-        try { await setDoc(doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'data', 'stats'), userStats, { merge: true }); } catch (e) {}
+        try {
+          const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'data', 'stats');
+          await setDoc(ref, userStats, { merge: true });
+        } catch (e) {
+          console.warn('Firestore mentési hiba:', e);
+        }
       }
     }
 
