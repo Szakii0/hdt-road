@@ -1973,28 +1973,7 @@
       } catch (e) {}
     }
     // Halk csarnokzaj meccs közben; meccsdobásnál elcsendesedik
-    function syncAmbient() {
-      const m = currentMatch;
-      const want = !!(fxPrefs.crowd && callerEnabled && m && !m.finished && m.mode !== '121' && !document.hidden
-        && document.getElementById('view-match')?.classList.contains('active'));
-      try {
-        if (want && !ambient) {
-          const ctx = getAudioCtx();
-          if (!ctx) return;
-          const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-          src.buffer = noiseBuffer(ctx, 4, rumble); src.loop = true;
-          f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6;
-          g.gain.value = 0.07;
-          src.connect(f); f.connect(g); g.connect(ctx.destination);
-          src.start();
-          ambient = { src, g };
-        } else if (!want && ambient) {
-          ambient.src.stop();
-          ambient = null;
-        }
-        if (ambient) ambient.g.gain.value = document.getElementById('fx-vignette')?.classList.contains('on') ? 0.02 : 0.07;
-      } catch (e) {}
-    }
+    function syncAmbient() {} // a folyamatos csarnokzaj kivéve
     document.addEventListener('visibilitychange', () => syncAmbient());
 
     // --- TV-grafika ---
@@ -2051,7 +2030,7 @@
         fxSeen.n = n;
       }
       if (m.turn !== 'p2' || m.mode !== 'bot') { if (!boardTimer) hideBotBoard(); }
-      const md = fxPrefs.match && isMatchDart(m);
+      const md = false; // meccsdobás-animáció kivéve
       fxNode('fx-vignette', 'fx-vignette').classList.toggle('on', md);
       const key = `${m.turn}|${n.join('|')}`;
       if (md && key !== fxSeen.key) {
@@ -2185,7 +2164,7 @@
     const fxBox = document.createElement('div');
     fxBox.className = 'bg-dart-card border border-dart-border rounded-3xl p-6 space-y-3';
     fxBox.innerHTML = '<h3 class="text-sm font-bold text-white">Meccshangulat</h3>' + [
-      ['anim', 'Bot nyilai a táblán'], ['crowd', 'Közönségzaj és taps'], ['match', 'Meccsdobás-pillanat'], ['tv', 'TV-grafika (180, nagy kiszálló)']
+      ['anim', 'Bot nyilai a táblán'], ['crowd', 'Közönségzaj és taps'], ['tv', 'TV-grafika (180, nagy kiszálló)']
     ].map(([k, label]) => `<label class="flex items-center justify-between gap-3 text-sm text-zinc-200"><span>${label}</span><input type="checkbox" data-fx="${k}" class="w-5 h-5 accent-emerald-500" ${fxPrefs[k] ? 'checked' : ''}></label>`).join('');
     fxBox.addEventListener('change', (e) => {
       fxPrefs[e.target.dataset.fx] = e.target.checked;
@@ -4411,6 +4390,151 @@ liveCheck.onchange = () => {
   if (!shareLive) stopLive();
 };
 $('view-profile').append(liveBox);
+
+// --- Alkalmazkodó bot (külön játékmód) ---
+const grid = document.querySelector('button[onclick="openTournament()"]').parentElement;
+const modeCard = (title, desc, fn) => { const b = el(`<button class="btn-press text-left bg-dart-card border border-amber-500/30 rounded-2xl p-5"><h4 class="font-bold text-white text-base">${title}</h4><p class="text-xs text-zinc-400 mt-1">${desc}</p></button>`); b.onclick = fn; grid.append(b); };
+modeCard('Alkalmazkodó bot', 'Ha nyersz, erősödik, ha kikapsz, gyengül.', () => {
+  const avg = userStats.adaptAvg || Math.min(95, Math.max(40, Math.round(userStats.totalDarts ? userStats.totalPoints / userStats.totalDarts * 3 : 55)));
+  beforeNewMatch(() => { startMatch({ mode: 'bot', startScore: 501, legsToWin: 3, botAvg: avg, roundName: `Alkalmazkodó bot (${avg})`, player1Name: currentUser?.name || 'Te', opponentName: `Bot (${avg})` }); currentMatch.adaptive = true; persistMatch(); });
+});
+
+// --- Bolt ---
+const ITEMS = [
+  ['Téma', 'Rubin', 300, '#f43f5e'], ['Téma', 'Óceán', 300, '#38bdf8'], ['Téma', 'Ultraibolya', 500, '#a78bfa'], ['Téma', 'Arany', 1200, '#fbbf24'],
+  ['Avatar', 'Korona', 250, 'fa-crown'], ['Avatar', 'Sárkány', 500, 'fa-dragon'], ['Avatar', 'Űrhajós', 500, 'fa-user-astronaut'], ['Avatar', 'Koponya', 800, 'fa-skull'],
+  ['Cím', 'Duplavadász', 200, 'Duplavadász'], ['Cím', '180-gyáros', 600, '180-gyáros'], ['Cím', 'HDT Legenda', 2000, 'HDT Legenda'],
+  ['Bevonuló', 'Fanfár', 400, [392, 523, 659, 784]], ['Bevonuló', 'Rock riff', 600, [165, 196, 220, 165, 247, 220]], ['Bevonuló', 'Retro', 600, [523, 392, 523, 659, 523, 784]],
+  ['Győzelmi dallam', 'Bajnok', 500, [523, 659, 784, 1047, 784, 1047]], ['Győzelmi dallam', 'Diadal', 700, [440, 440, 440, 587, 880]],
+  ['Caller hang', 'Mély bariton', 400, [0.6, 0.95]], ['Caller hang', 'Pörgős', 400, [1.15, 1.35]], ['Caller hang', 'Robot', 700, [0.1, 0.9]]
+];
+const shop = () => (userStats.shop ||= { own: [], on: {} });
+const active = (cat) => ITEMS.find(i => i[0] === cat && i[1] === shop().on[cat])?.[3];
+const melody = (notes) => {
+  const ctx = notes && callerEnabled && getAudioCtx();
+  if (ctx) notes.forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.16; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.32); });
+};
+const themeCss = document.head.appendChild(document.createElement('style'));
+const applyShop = () => {
+  const c = active('Téma');
+  themeCss.textContent = c ? `.text-dart-green{color:${c}!important}.bg-dart-green{background-color:${c}!important}.border-dart-green{border-color:${c}!important}` : '';
+  const icon = document.querySelector('#view-profile .fa-user-ninja, #view-profile [data-av]');
+  if (icon) { icon.dataset.av = 1; icon.className = 'fa-solid ' + (active('Avatar') || 'fa-user-ninja'); }
+  $('header-player-name').textContent = (currentUser?.name || 'Játékos') + (active('Cím') ? ' · ' + active('Cím') : '');
+};
+const shopView = el('<section id="view-shop" class="view-section space-y-3"></section>');
+document.querySelector('main').append(shopView);
+function renderShop() {
+  shopView.replaceChildren(el(`<h2 class="text-xl font-extrabold text-white">Bolt · ${userStats.coins || 0} érme</h2>`), el('<p class="text-xs text-zinc-400">Győzelem 100, vereség 30, minden 180-as 25, 100+ kiszálló 50 érme.</p>'));
+  ITEMS.forEach(([cat, name, price], n) => {
+    if (n === 0 || ITEMS[n - 1][0] !== cat) shopView.append(el(`<h3 class="text-sm font-bold uppercase text-zinc-400">${cat}</h3>`));
+    const key = cat + name, own = shop().own.includes(key), on = shop().on[cat] === name;
+    const row = el(`<div class="bg-dart-card border border-dart-border rounded-xl p-3 flex items-center justify-between text-sm"><b>${name}</b></div>`);
+    row.append(button(on ? 'Levétel' : own ? 'Használat' : `${price} érme`, own ? GREY : GREEN, () => {
+      if (!own) {
+        if ((userStats.coins || 0) < price) return toast('Nincs elég érméd.', 'error');
+        userStats.coins -= price; shop().own.push(key);
+      }
+      shop().on[cat] = on ? null : name;
+      if (!on && (cat === 'Bevonuló' || cat === 'Győzelmi dallam')) melody(active(cat));
+      saveUserStats(); applyShop(); renderShop();
+    }));
+    shopView.append(row);
+  });
+}
+modeCard('Bolt', 'Témák, avatarok, címek, bevonulók, caller hangok.', () => window.navigate('shop'));
+const _navShop = window.navigate;
+window.navigate = (v) => { _navShop(v); if (v === 'shop') renderShop(); applyShop(); };
+const _speakShop = speakCaller;
+speakCaller = (text, opts = {}) => { const v = active('Caller hang'); _speakShop(text, v ? { ...opts, pitch: v[0], rate: v[1] } : opts); };
+const _startShop = startMatch;
+startMatch = (opts) => { _startShop(opts); melody(active('Bevonuló')); };
+
+// --- Meccs vége: érmék, botszint, visszajátszás mentése ---
+const pack = (log = []) => log.map(e => [e.l, e.s, e.co ? 1 : 0, e.b ? 1 : 0].join(',')).join(';');
+const _finishNew = finishMatch;
+finishMatch = async (won) => {
+  const m = currentMatch, before = userStats.history?.[0];
+  if (m && m.mode !== 'classic') {
+    userStats.coins = (userStats.coins || 0) + (won ? 100 : 30) + 25 * m.p1.mStats.tons180 + (m.p1.mStats.highCo >= 100 ? 50 : 0);
+    if (m.adaptive) userStats.adaptAvg = Math.min(95, Math.max(40, m.botAvg + (won ? 3 : -3)));
+  }
+  const done = _finishNew(won);
+  const h = userStats.history?.[0];
+  if (m && h && h !== before) {
+    h.replay = { start: m.startScore, p1: pack(m.p1.log), p2: pack(m.p2.log) };
+    userStats.history.slice(10).forEach(x => delete x.replay);
+  }
+  await done;
+  await saveUserStats();
+  if (won) melody(active('Győzelmi dallam'));
+};
+
+// --- Meccs visszajátszás ---
+const replayBox = el('<div class="space-y-1 text-xs tabular-nums"></div>');
+$('md-table-body').after(replayBox);
+$('md-table-body').parentElement.style.cssText = 'max-height:90vh;overflow-y:auto';
+const _detail = window.openMatchDetail;
+window.openMatchDetail = (idx) => {
+  _detail(idx);
+  const r = userStats.history?.[idx]?.replay;
+  replayBox.replaceChildren();
+  if (!r) return;
+  const parse = (s) => s ? s.split(';').map(x => x.split(',').map(Number)) : [];
+  const a = parse(r.p1), b = parse(r.p2);
+  [...new Set([...a, ...b].map(v => v[0]))].sort((x, y) => x - y).forEach(leg => {
+    const sides = [a, b].map(s => { let rem = r.start; return s.filter(v => v[0] === leg).map(([, score, co, bust]) => { rem -= score; return `${bust ? 'BUST' : score} → ${rem}${co ? ' ✓' : ''}`; }); });
+    const d = el(`<details class="bg-zinc-900 rounded-xl p-2"><summary class="font-bold">${leg}. leg visszajátszása</summary></details>`);
+    for (let i = 0; i < Math.max(sides[0].length, sides[1].length); i++) d.append(el(`<div class="grid grid-cols-3 text-center py-0.5"><span class="text-dart-green">${sides[0][i] || ''}</span><span class="text-zinc-500">${i + 1}. kör</span><span class="text-dart-gold">${sides[1][i] || ''}</span></div>`));
+    replayBox.append(d);
+  });
+};
+
+// --- Torna ágrajz ---
+const SUR = ['Kovács', 'Nagy', 'Szabó', 'Tóth', 'Varga', 'Horváth', 'Kiss', 'Molnár', 'Németh', 'Farkas', 'Balogh', 'Papp', 'Takács', 'Juhász', 'Mészáros', 'Simon'];
+const ids = (s) => s.split(',').map(Number);
+const _draw = drawOpponent;
+drawOpponent = (t) => {
+  if (!t.field && !t.results.length) {
+    t.field = [{ n: currentUser?.name || 'Te', a: 0 }];
+    for (let i = 1; i < t.size; i++) t.field.push({ n: `${SUR[i % 16]} ${'ABDGKLMP'[Math.floor(i / 16)]}.`, a: Math.round(t.level - 6 + Math.random() * 16) });
+    t.rounds = [t.field.map((_, i) => i).sort(() => Math.random() - 0.5).join(',')];
+  }
+  if (!t.field) return _draw(t);
+  const alive = ids(t.rounds.at(-1)), p = t.field[alive[alive.indexOf(0) ^ 1]];
+  return { name: p.n, avg: Math.min(95, Math.max(40, p.a + Math.round((t.rounds.length - 1) * 2.5))) };
+};
+const _advance = advanceTournament;
+advanceTournament = (won, score, avg) => {
+  const t = userStats.tour;
+  if (t.field) {
+    const alive = ids(t.rounds.at(-1)), next = [];
+    for (let i = 0; i < alive.length; i += 2) {
+      const x = alive[i], y = alive[i + 1];
+      if (x === 0 || y === 0) next.push(won ? 0 : x + y);
+      else next.push(Math.random() < 1 / (1 + Math.exp((t.field[y].a - t.field[x].a) / 5)) ? x : y);
+    }
+    t.rounds.push(next.join(','));
+  }
+  _advance(won, score, avg);
+};
+const _openTour = window.openTournament;
+window.openTournament = () => {
+  _openTour();
+  const t = userStats.tour;
+  if (!t?.field) return;
+  const sel = el(`<select class="${INPUT}"></select>`), list = el('<div class="space-y-1 text-xs" style="max-height:18rem;overflow-y:auto"></div>');
+  t.rounds.forEach((r, i) => { const n = ids(r).length; sel.add(new Option(n === 1 ? 'Bajnok' : 'Ágrajz: ' + roundName(n), i)); });
+  sel.value = t.rounds.length - 1;
+  sel.onchange = () => {
+    const i = Number(sel.value), a = ids(t.rounds[i]), win = t.rounds[i + 1] ? ids(t.rounds[i + 1]) : [];
+    const name = (x) => `<span class="${x === 0 ? 'text-dart-green font-black' : win.includes(x) ? 'text-white font-bold' : 'text-zinc-400'}">${esc(t.field[x].n)}${win.includes(x) ? ' ✓' : ''}</span>`;
+    list.innerHTML = '';
+    for (let k = 0; k < a.length; k += 2) list.append(el(`<div class="flex justify-between bg-zinc-900 rounded-lg px-3 py-1.5">${name(a[k])}${a.length > 1 ? name(a[k + 1]) : ''}</div>`));
+  };
+  sel.onchange();
+  $('tour-status').append(sel, list);
+};
 }
   </script>
 </body>
