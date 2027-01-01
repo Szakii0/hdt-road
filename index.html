@@ -4426,11 +4426,11 @@ const shopView = el('<section id="view-shop" class="view-section space-y-3"></se
 document.querySelector('main').append(shopView);
 function renderShop() {
   shopView.replaceChildren(el(`<h2 class="text-xl font-extrabold text-white">Bolt · ${userStats.coins || 0} érme</h2>`), el('<p class="text-xs text-zinc-400">Győzelem 100, vereség 30, minden 180-as 25, 100+ kiszálló 50 érme.</p>'));
-  ITEMS.forEach(([cat, name, price], n) => {
+  ITEMS.forEach(([cat, name, price, val], n) => {
     if (n === 0 || ITEMS[n - 1][0] !== cat) shopView.append(el(`<h3 class="text-sm font-bold uppercase text-zinc-400">${cat}</h3>`));
     const key = cat + name, own = shop().own.includes(key), on = shop().on[cat] === name;
-    const row = el(`<div class="bg-dart-card border border-dart-border rounded-xl p-3 flex items-center justify-between text-sm"><b>${name}</b></div>`);
-    row.append(button(on ? 'Levétel' : own ? 'Használat' : `${price} érme`, own ? GREY : GREEN, () => {
+    const row = el(`<div class="bg-dart-card border border-dart-border rounded-xl p-3 flex items-center justify-between text-sm"><b class="flex-1">${cat === 'Avatar' ? `<i class="fa-solid ${val} mr-1"></i> ` : cat === 'Téma' ? `<span class="inline-block w-4 h-4 rounded-full" style="background:${val}"></span> ` : ''}${name}</b></div>`);
+    row.append(button(Array.isArray(val) ? '▶ Hallgat' : 'Megnéz', GREY + ' mr-1', () => preview(cat, name, val)), button(on ? 'Levétel' : own ? 'Használat' : `${price} érme`, own ? GREY : GREEN, () => {
       if (!own) {
         if ((userStats.coins || 0) < price) return toast('Nincs elég érméd.', 'error');
         userStats.coins -= price; shop().own.push(key);
@@ -4451,7 +4451,7 @@ const _startShop = startMatch;
 startMatch = (opts) => { _startShop(opts); melody(active('Bevonuló')); };
 
 // --- Meccs vége: érmék, botszint, visszajátszás mentése ---
-const pack = (log = []) => log.map(e => [e.l, e.s, e.co ? 1 : 0, e.b ? 1 : 0].join(',')).join(';');
+const pack = (log = []) => log.map(e => [e.l, e.s, e.co ? 1 : 0, e.b ? 1 : 0, e.a || 0, e.d || 3].join(',')).join(';');
 const _finishNew = finishMatch;
 finishMatch = async (won) => {
   const m = currentMatch, before = userStats.history?.[0];
@@ -4535,6 +4535,99 @@ window.openTournament = () => {
   sel.onchange();
   $('tour-status').append(sel, list);
 };
+
+// --- Meccs utáni elemzés ---
+const analyzeReplay = (r) => {
+  const parse = (s) => s ? s.split(';').map(x => x.split(',').map(Number)) : [];
+  const a = parse(r?.p1), b = parse(r?.p2), out = [], all = {};
+  const avg = (v) => { const d = v.reduce((s, x) => s + (x[5] || 3), 0); return d ? v.reduce((s, x) => s + x[1], 0) / d * 3 : 0; };
+  [...new Set([...a, ...b].map(v => v[0]))].sort((x, y) => x - y).forEach(leg => {
+    const me = a.filter(v => v[0] === leg), opp = b.filter(v => v[0] === leg), miss = {};
+    let rem = r.start;
+    me.forEach(([, score, co, , att]) => {
+      const n = (att || 0) - (co ? 1 : 0);
+      if (n > 0) { const k = rem === 50 ? 'Bull' : rem <= 40 && rem % 2 === 0 ? 'D' + rem / 2 : 'dupla'; miss[k] = (miss[k] || 0) + n; all[k] = (all[k] || 0) + n; }
+      rem -= score;
+    });
+    if (!opp.some(v => v[2])) return;
+    const worst = Object.entries(miss).sort((x, y) => y[1] - x[1])[0], f = avg(me.slice(0, 3)), of = avg(opp.slice(0, 3));
+    const why = worst && worst[1] >= 2 ? `${worst[1]} nyíl ment mellé (${worst[0]})` : f < of - 10 ? `lassú kezdés (első 9: ${f.toFixed(0)}, ellenfél: ${of.toFixed(0)})` : avg(me) < avg(opp) - 5 ? `gyengébb pontozás (${avg(me).toFixed(0)}, ellenfél: ${avg(opp).toFixed(0)})` : 'az ellenfél gyorsabban ért be';
+    out.push(`${leg}. leg elment: ${why}.`);
+  });
+  const top = Object.entries(all).sort((x, y) => y[1] - x[1])[0];
+  if (top) out.push(`Legtöbbet hibázott dupla: ${top[0]} (${top[1]} mellé).`);
+  if (a.length) out.push(`Átlagod: ${avg(a).toFixed(1)}, első 9 dobásod körönként: ${avg(a.filter((v, i) => a.slice(0, i).filter(x => x[0] === v[0]).length < 3)).toFixed(1)}.`);
+  const busts = a.filter(v => v[3]).length;
+  if (busts) out.push(`Bust: ${busts} alkalommal.`);
+  return out;
+};
+const analysisBox = el('<div class="bg-zinc-900 rounded-xl p-3 space-y-1 text-xs"></div>');
+replayBox.before(analysisBox);
+const _detailAn = window.openMatchDetail;
+window.openMatchDetail = (idx) => {
+  _detailAn(idx);
+  const lines = analyzeReplay(userStats.history?.[idx]?.replay);
+  analysisBox.classList.toggle('hidden', !lines.length);
+  analysisBox.replaceChildren(el('<b class="text-dart-gold">Meccs elemzése</b>'), ...lines.map(t => el(`<p>${esc(t)}</p>`)));
+};
+const _finishAn = finishMatch;
+finishMatch = async (won) => {
+  const mode = currentMatch?.mode;
+  await _finishAn(won);
+  const first = analyzeReplay(userStats.history?.[0]?.replay)[0];
+  if (first && mode !== '121') $('modal-body').textContent += ' — ' + first;
+};
+
+// --- Játékoskártya ---
+const cardView = el('<section id="view-card" class="view-section space-y-3 text-center"><h2 class="text-xl font-extrabold text-white">Játékoskártya</h2><canvas width="600" height="840" class="w-full max-w-sm mx-auto"></canvas><p class="text-xs text-zinc-400"></p></section>');
+document.querySelector('main').append(cardView);
+const canvas = cardView.querySelector('canvas');
+function drawCard() {
+  const u = userStats, cap = (v) => Math.max(1, Math.min(99, Math.round(v)));
+  const close = (u.history || []).filter(h => { const [x, y] = String(h.result).split('-').map(Number); return h.p2?.darts && Math.abs(x - y) === 1; });
+  const rows = [
+    ['PONTOZÁS', u.totalDarts ? cap(u.totalPoints / u.totalDarts * 3.3) : null],
+    ['KEZDÉS', u.f9Darts ? cap(u.f9Points / u.f9Darts * 3.3) : null],
+    ['DUPLA', u.dblAttempts ? cap(u.dblHits / u.dblAttempts * 220) : null],
+    ['KISZÁLLÓ', u.highCheckout ? cap(u.highCheckout / 1.7) : null],
+    ['IDEGEK', close.length ? cap(close.filter(h => h.won).length / close.length * 99) : null]
+  ];
+  const known = rows.filter(r => r[1] !== null), all = known.length ? Math.round(known.reduce((s, r) => s + r[1], 0) / known.length) : 0;
+  const [tier, c1, c2] = all >= 75 ? ['ARANY', '#fde68a', '#b45309'] : all >= 55 ? ['EZÜST', '#f4f4f5', '#71717a'] : ['BRONZ', '#fdba74', '#7c2d12'];
+  const x = canvas.getContext('2d'), g = x.createLinearGradient(0, 0, 600, 840);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  x.fillStyle = g; x.beginPath(); x.moveTo(40, 60); x.lineTo(300, 0); x.lineTo(560, 60); x.lineTo(560, 720); x.lineTo(300, 840); x.lineTo(40, 720); x.fill();
+  x.fillStyle = '#09090b'; x.textAlign = 'center';
+  const text = (t, px, py, size) => { x.font = `900 ${size}px Inter, sans-serif`; x.fillText(t, px, py, 480); };
+  text(all || '–', 300, 200, 140); text(tier, 300, 245, 30);
+  text((currentUser?.name || 'Játékos').toUpperCase(), 300, 340, 54); text(active('Cím') || 'HDT Road', 300, 385, 28);
+  x.fillRect(100, 415, 400, 4);
+  rows.forEach(([label, v], i) => { x.textAlign = 'left'; text(label, 110, 485 + i * 55, 32); x.textAlign = 'right'; text(v ?? '–', 490, 485 + i * 55, 40); });
+  x.textAlign = 'center'; text('HDT ROAD', 300, 765, 26);
+  cardView.querySelector('p').textContent = (u.totalDarts || 0) < 90 ? 'Még kevés az adat, dobj pár meccset a pontos értékekhez.' : 'Az Idegek a legfeljebb 1 leg különbségű meccseid győzelmi arányát mutatja.';
+}
+cardView.append(button('Elküldöm / letöltöm', GREEN, () => canvas.toBlob(async (blob) => {
+  const file = new File([blob], 'hdt-kartya.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); URL.revokeObjectURL(a.href);
+})));
+modeCard('Játékoskártya', 'Az értékeléseid egy elküldhető kártyán.', () => window.navigate('card'));
+const _navCard = window.navigate;
+window.navigate = (v) => { _navCard(v); if (v === 'card') drawCard(); };
+
+// --- Bolti előnézet ---
+function preview(cat, name, val) {
+  if (cat === 'Bevonuló' || cat === 'Győzelmi dallam' || cat === 'Caller hang') {
+    if (!callerEnabled) return toast('A hang ki van kapcsolva.', 'info');
+    return cat === 'Caller hang' ? _speakShop('Száznyolcvan! Game shot, meccs vége!', { pitch: val[0], rate: val[1] }) : melody(val);
+  }
+  const who = esc(currentUser?.name || 'Játékos');
+  const html = cat === 'Avatar' ? `<i class="fa-solid ${val} text-7xl text-dart-green"></i><p class="font-bold mt-2">${who}</p>`
+    : cat === 'Cím' ? `<p class="text-lg font-black">${who} · <span class="text-dart-gold">${val}</span></p>`
+    : `<p class="text-5xl font-black" style="color:${val}">501</p><div class="mt-2 rounded-xl py-2 font-black text-zinc-950" style="background:${val}">Meccs indítása</div>`;
+  openModal(name, '', [{ label: 'Bezárás', class: 'w-full py-3 rounded-xl bg-zinc-800 text-white font-bold text-sm', onClick: closeModal }]);
+  $('modal-body').innerHTML = html;
+}
 }
   </script>
 </body>
